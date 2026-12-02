@@ -1,16 +1,53 @@
-export function optimizeCloudinaryUrl(url: string, maxWidth: number = 1200): string {
+import type React from "react";
+import { MODEL_CATALOG } from "../data/models";
+
+const CLOUDINARY_TRANSFORM_TOKEN =
+  /^(?:a|ac|af|ar|b|bo|br|c|co|cs|d|dl|dn|dpr|du|e|eo|f|fl|fps|g|h|if|ki|l|o|p|pg|q|r|so|sp|t|u|vc|vs|w|x|y|z)_/i;
+
+const LOCAL_MODEL_TO_CLOUDINARY: Record<string, string> = Object.fromEntries(
+  MODEL_CATALOG.filter((m) => m.localUrl && m.cloudinaryUrl).map((m) => [
+    m.localUrl,
+    m.cloudinaryUrl,
+  ])
+);
+
+function hasCloudinaryTransforms(afterUpload: string): boolean {
+  const firstSegment = afterUpload.split("/")[0] || "";
+  if (!firstSegment || /^v\d+$/i.test(firstSegment)) {
+    return false;
+  }
+  return firstSegment
+    .split(",")
+    .some((token) => CLOUDINARY_TRANSFORM_TOKEN.test(token));
+}
+
+function canOptimizeCloudinaryImage(url: string): boolean {
   if (!url.includes("res.cloudinary.com") || !url.includes("/image/upload/")) {
+    return false;
+  }
+  const idx = url.indexOf("/image/upload/");
+  const afterUpload = url.slice(idx + "/image/upload/".length);
+  return !hasCloudinaryTransforms(afterUpload);
+}
+
+/**
+ * Resolves static `/images/models/model-*.jpg` paths to their MD5-verified
+ * Cloudinary URLs so category covers and legacy references benefit from CDN
+ * resizing and modern formats without requiring database migrations.
+ */
+function resolveCanonicalSource(trimmed: string): string {
+  return LOCAL_MODEL_TO_CLOUDINARY[trimmed] || trimmed;
+}
+
+export function optimizeCloudinaryUrl(url: string, maxWidth: number = 1200): string {
+  if (!canOptimizeCloudinaryImage(url)) {
     return url;
   }
-  // Avoid duplicating existing transformation parameters
-  if (
-    url.includes("/image/upload/f_") ||
-    url.includes("/image/upload/q_") ||
-    url.includes("/image/upload/w_")
-  ) {
-    return url;
-  }
-  return url.replace("/image/upload/", `/image/upload/f_auto,q_auto,w_${maxWidth}/`);
+  // c_limit ensures smaller originals (e.g. 1080px) are never upscaled
+  return url.replace(
+    "/image/upload/",
+    `/image/upload/f_auto,q_auto,c_limit,w_${maxWidth}/`
+  );
 }
 
 /**
@@ -40,17 +77,23 @@ export function getMediaUrl(src?: string, maxWidth: number = 1200): string {
     return "/images/placeholder.jpg";
   }
 
-  if (lower.startsWith("https://") || lower.startsWith("http://")) {
-    if (lower.includes("res.cloudinary.com") && lower.includes("/image/upload/")) {
-      return optimizeCloudinaryUrl(trimmed, maxWidth);
+  const resolved = resolveCanonicalSource(trimmed);
+  const resolvedLower = resolved.toLowerCase();
+
+  if (resolvedLower.startsWith("https://") || resolvedLower.startsWith("http://")) {
+    if (
+      resolvedLower.includes("res.cloudinary.com") &&
+      resolvedLower.includes("/image/upload/")
+    ) {
+      return optimizeCloudinaryUrl(resolved, maxWidth);
     }
-    return trimmed;
+    return resolved;
   }
 
-  if (trimmed.startsWith("/uploads/")) {
+  if (resolved.startsWith("/uploads/")) {
     const rawApiUrl = (import.meta.env.VITE_API_URL || "").trim().replace(/\/+$/, "");
     if (rawApiUrl) {
-      return `${rawApiUrl}${trimmed}`;
+      return `${rawApiUrl}${resolved}`;
     }
     if (
       import.meta.env.PROD ||
@@ -58,17 +101,134 @@ export function getMediaUrl(src?: string, maxWidth: number = 1200): string {
         window.location.hostname !== "localhost" &&
         window.location.hostname !== "127.0.0.1")
     ) {
-      return `https://ms-fashion-closet.onrender.com${trimmed}`;
+      return `https://ms-fashion-closet.onrender.com${resolved}`;
     }
-    return trimmed;
+    return resolved;
   }
 
-  // Relative internal path (e.g. /images/models/...)
-  if (trimmed.startsWith("/")) {
-    return trimmed;
+  // Relative internal path (e.g. /images/placeholder.jpg)
+  if (resolved.startsWith("/")) {
+    return resolved;
   }
 
-  return trimmed;
+  return resolved;
+}
+
+export type ResponsiveMediaPreset =
+  | "hero"
+  | "statement"
+  | "card"
+  | "category"
+  | "gallery"
+  | "experience"
+  | "collage"
+  | "detail"
+  | "thumb";
+
+// Shared canonical widths maximize Cloudflare/Cloudinary CDN cache hits across visitors.
+const PRESET_CONFIG: Record<
+  ResponsiveMediaPreset,
+  { widths: readonly number[]; defaultWidth: number; sizes: string }
+> = {
+  hero: { widths: [480, 800, 1200], defaultWidth: 1200, sizes: "100vw" },
+  statement: { widths: [480, 800, 1200], defaultWidth: 1200, sizes: "100vw" },
+  card: {
+    widths: [480, 800],
+    defaultWidth: 480,
+    sizes: "(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw",
+  },
+  category: {
+    widths: [480, 800],
+    defaultWidth: 480,
+    sizes: "(max-width: 640px) 50vw, (max-width: 1024px) 33vw, 25vw",
+  },
+  gallery: {
+    widths: [480, 800],
+    defaultWidth: 480,
+    sizes: "(max-width: 640px) 224px, (max-width: 768px) 256px, 20vw",
+  },
+  experience: {
+    widths: [480, 800],
+    defaultWidth: 800,
+    sizes: "(max-width: 1024px) 100vw, 50vw",
+  },
+  collage: {
+    widths: [480, 800],
+    defaultWidth: 480,
+    sizes: "(max-width: 640px) 50vw, (max-width: 1024px) 45vw, 25vw",
+  },
+  detail: {
+    widths: [480, 800, 1200],
+    defaultWidth: 800,
+    sizes: "(max-width: 1024px) 100vw, 55vw",
+  },
+  thumb: { widths: [160], defaultWidth: 160, sizes: "80px" },
+};
+
+/**
+ * Returns `src`, and when backed by an optimizable Cloudinary image, also
+ * `srcSet` and `sizes` tuned to the UI slot.
+ */
+export function getResponsiveImageProps(
+  src?: string,
+  preset: ResponsiveMediaPreset = "card"
+): { src: string; srcSet?: string; sizes?: string } {
+  const cfg = PRESET_CONFIG[preset];
+  const fallbackSrc = getMediaUrl(src, cfg.defaultWidth);
+
+  if (!src) {
+    return { src: fallbackSrc };
+  }
+  const resolved = resolveCanonicalSource(src.trim());
+  if (cfg.widths.length <= 1 || !canOptimizeCloudinaryImage(resolved)) {
+    return { src: fallbackSrc };
+  }
+
+  const srcSet = cfg.widths
+    .map((w) => `${optimizeCloudinaryUrl(resolved, w)} ${w}w`)
+    .join(", ");
+
+  return {
+    src: fallbackSrc,
+    srcSet,
+    sizes: cfg.sizes,
+  };
+}
+
+/**
+ * Safe image error handler that clears `srcset` before applying fallback URLs:
+ * Cloudinary model -> original local `/images/models/...` (if any) -> `/images/placeholder.jpg`.
+ */
+export function handleMediaImageError(
+  e: React.SyntheticEvent<HTMLImageElement>,
+  originalSrc?: string
+): void {
+  const target = e.currentTarget;
+  // Clear srcset so the browser stops retrying the failed responsive candidate
+  if (target.srcset) {
+    target.removeAttribute("srcset");
+    target.removeAttribute("sizes");
+  }
+
+  const trimmed = originalSrc?.trim();
+  if (
+    trimmed &&
+    LOCAL_MODEL_TO_CLOUDINARY[trimmed] &&
+    target.dataset.fallbackStage !== "local" &&
+    target.dataset.fallbackStage !== "placeholder"
+  ) {
+    target.dataset.fallbackStage = "local";
+    target.src = trimmed;
+    return;
+  }
+
+  if (
+    target.dataset.fallbackStage !== "placeholder" &&
+    !target.src.endsWith("/images/placeholder.jpg")
+  ) {
+    target.dataset.fallbackStage = "placeholder";
+    target.src = "/images/placeholder.jpg";
+  }
 }
 
 /**
