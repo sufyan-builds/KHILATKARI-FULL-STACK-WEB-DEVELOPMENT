@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, ChevronLeft, ChevronRight, MapPin } from "lucide-react";
+import { ArrowRight, MapPin } from "lucide-react";
 import { BRAND, CITIES, APPOINTMENT_PROCESS, WHATSAPP_URL } from "../data/constants";
 import { productsService } from "../services/products";
 import { homepageService, type HomepageContentConfig } from "../services/homepage";
@@ -283,10 +283,11 @@ function getCachedInitialProducts(): Product[] {
 }
 
 export default function HomePage() {
-  const [heroIdx, setHeroIdx] = useState(0);
-  const [prevHeroIdx, setPrevHeroIdx] = useState<number | null>(null);
+  const [heroSlide, setHeroSlide] = useState<{ idx: number; prevIdx: number | null }>({
+    idx: 0,
+    prevIdx: null,
+  });
   const [heroPrimaryLoaded, setHeroPrimaryLoaded] = useState(false);
-  const [heroPaused, setHeroPaused] = useState(false);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(() => {
     if (typeof window === "undefined" || !window.matchMedia) return false;
     return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -366,7 +367,8 @@ export default function HomePage() {
     (slide) => Boolean(slide.imageUrl?.trim() || slide.videoUrl?.trim())
   );
 
-  const safeHeroIdx = validHeroSlides.length > 0 ? heroIdx % validHeroSlides.length : 0;
+  const safeHeroIdx = validHeroSlides.length > 0 ? heroSlide.idx % validHeroSlides.length : 0;
+  const prevHeroIdx = heroSlide.prevIdx;
   const upcomingSlideIdx =
     validHeroSlides.length > 1 ? (safeHeroIdx + 1) % validHeroSlides.length : -1;
   const upcomingIsImage =
@@ -381,24 +383,29 @@ export default function HomePage() {
 
   const selectSlide = (nextIdx: number) => {
     if (validHeroSlides.length <= 1) return;
-    const normalized = ((nextIdx % validHeroSlides.length) + validHeroSlides.length) % validHeroSlides.length;
-    if (normalized === safeHeroIdx) return;
-    setPrevHeroIdx(safeHeroIdx);
-    setHeroIdx(normalized);
+    setHeroSlide((prev) => {
+      const current = prev.idx % validHeroSlides.length;
+      const normalized =
+        ((nextIdx % validHeroSlides.length) + validHeroSlides.length) % validHeroSlides.length;
+      if (normalized === current) return prev;
+      return { idx: normalized, prevIdx: current };
+    });
   };
 
-  // Auto-advance hero image if more than 1 valid slide (paused on hover/focus or reduced motion)
+  // Auto-advance hero image if more than 1 valid slide (respects reduced motion)
   useEffect(() => {
-    if (validHeroSlides.length <= 1 || heroPaused || prefersReducedMotion) return;
+    if (validHeroSlides.length <= 1 || prefersReducedMotion) return;
     const timer = setInterval(() => {
-      setHeroIdx((i) => {
-        const current = i % validHeroSlides.length;
-        setPrevHeroIdx(current);
-        return (current + 1) % validHeroSlides.length;
+      setHeroSlide((prev) => {
+        const current = prev.idx % validHeroSlides.length;
+        return {
+          idx: (current + 1) % validHeroSlides.length,
+          prevIdx: current,
+        };
       });
     }, 6000);
     return () => clearInterval(timer);
-  }, [validHeroSlides.length, heroPaused, prefersReducedMotion]);
+  }, [validHeroSlides.length, prefersReducedMotion]);
 
   const goToPrevSlide = () => selectSlide(safeHeroIdx - 1);
   const goToNextSlide = () => selectSlide(safeHeroIdx + 1);
@@ -455,10 +462,6 @@ export default function HomePage() {
             id="hero"
             aria-roledescription="carousel"
             aria-label="Featured collections showcase"
-            onMouseEnter={() => setHeroPaused(true)}
-            onMouseLeave={() => setHeroPaused(false)}
-            onFocus={() => setHeroPaused(true)}
-            onBlur={() => setHeroPaused(false)}
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}
@@ -582,28 +585,6 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* Previous / Next controls on tablet & desktop */}
-            {validHeroSlides.length > 1 && (
-              <>
-                <button
-                  type="button"
-                  onClick={goToPrevSlide}
-                  aria-label="Previous slide"
-                  className="hidden md:flex items-center justify-center absolute left-4 lg:left-6 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-[#1C1814]/45 text-white/85 border border-white/20 hover:bg-[#1C1814]/75 hover:border-[#C9A96E] hover:text-[#E8D5A8] transition-colors cursor-pointer"
-                >
-                  <ChevronLeft size={18} />
-                </button>
-                <button
-                  type="button"
-                  onClick={goToNextSlide}
-                  aria-label="Next slide"
-                  className="hidden md:flex items-center justify-center absolute right-4 lg:right-6 top-1/2 -translate-y-1/2 z-10 w-10 h-10 rounded-full bg-[#1C1814]/45 text-white/85 border border-white/20 hover:bg-[#1C1814]/75 hover:border-[#C9A96E] hover:text-[#E8D5A8] transition-colors cursor-pointer"
-                >
-                  <ChevronRight size={18} />
-                </button>
-              </>
-            )}
-
             {/* Slide indicators with accessible touch targets */}
             {validHeroSlides.length > 1 && (
               <div className="absolute bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 flex items-center gap-1 z-10">
@@ -679,19 +660,7 @@ export default function HomePage() {
               </Link>
             </div>
           ) : (
-            <div
-              className={`grid gap-3 sm:gap-4 md:gap-6 ${
-                homepageCategories.length === 1
-                  ? "grid-cols-1 max-w-xs mx-auto"
-                  : homepageCategories.length === 2
-                  ? "grid-cols-2 max-w-2xl mx-auto"
-                  : homepageCategories.length === 3
-                  ? "grid-cols-2 sm:grid-cols-3 max-w-4xl mx-auto"
-                  : homepageCategories.length === 4
-                  ? "grid-cols-2 sm:grid-cols-4"
-                  : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5"
-              }`}
-            >
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4 md:gap-6">
               {homepageCategories.map((col) => {
                 const targetQuery = col.slug || col.name;
                 const framing = col.imagePosition;
@@ -792,15 +761,7 @@ export default function HomePage() {
               <p className="text-[#9B8B7E]">No featured products yet. Add products from the admin panel.</p>
             </div>
           ) : (
-            <div
-              className={`grid gap-3 sm:gap-4 md:gap-6 ${
-                featuredProducts.length === 1
-                  ? "grid-cols-1 max-w-sm mx-auto"
-                  : featuredProducts.length === 2
-                  ? "grid-cols-2 max-w-3xl mx-auto"
-                  : "grid-cols-2 md:grid-cols-3"
-              }`}
-            >
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4 md:gap-6">
               {featuredProducts.map((product) => (
                 <ProductCard key={product.id} product={product} />
               ))}

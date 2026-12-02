@@ -812,6 +812,7 @@ export default function CategoriesAdminPage() {
                   {/* Visual Preview */}
                   <div className="relative overflow-hidden aspect-[3/4] bg-[#F2EDE6] border border-[#E0D8CE]">
                     <img
+                      key={formCoverImage}
                       src={getMediaUrl(formCoverImage, 480)}
                       alt="Cover Preview"
                       decoding="async"

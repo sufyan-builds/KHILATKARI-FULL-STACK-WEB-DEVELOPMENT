@@ -97,6 +97,7 @@ function ImageSlotEditor({
       <div className={`relative overflow-hidden bg-[#F2EDE6] border border-[#E0D8CE] ${aspectClass} w-full`}>
         {current.imageUrl || defaultSrc ? (
           <img
+            key={current.imageUrl || defaultSrc}
             src={getMediaUrl(current.imageUrl || defaultSrc, 480)}
             alt={label}
             decoding="async"

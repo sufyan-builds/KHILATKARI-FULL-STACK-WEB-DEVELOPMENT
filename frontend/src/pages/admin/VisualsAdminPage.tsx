@@ -711,6 +711,7 @@ export default function VisualsAdminPage() {
                 </div>
               ) : (
                 <img
+                  key={currentItem.imageUrl}
                   src={getMediaUrl(currentItem.imageUrl, 800)}
                   alt="Framed preview"
                   draggable={false}

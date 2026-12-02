@@ -210,7 +210,15 @@ export function handleMediaImageError(
     target.removeAttribute("sizes");
   }
 
-  const trimmed = originalSrc?.trim();
+  const trimmed = originalSrc?.trim() || "";
+  const sourceKey = trimmed || target.getAttribute("src") || "";
+
+  // Reset fallback progression whenever a reused <img> switches to a new source URL
+  if (sourceKey && target.dataset.fallbackFor !== sourceKey) {
+    target.dataset.fallbackFor = sourceKey;
+    delete target.dataset.fallbackStage;
+  }
+
   if (
     trimmed &&
     LOCAL_MODEL_TO_CLOUDINARY[trimmed] &&

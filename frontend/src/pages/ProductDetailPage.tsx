@@ -30,9 +30,15 @@ export default function ProductDetailPage() {
     url: "",
   });
   const [videoError, setVideoError] = useState(false);
+  const [prevSlug, setPrevSlug] = useState(slug);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+
+  if (slug !== prevSlug) {
+    setPrevSlug(slug);
+    setVideoError(false);
+  }
 
   useEffect(() => {
     if (!slug) return;
@@ -277,6 +283,7 @@ export default function ProductDetailPage() {
                 )
               ) : (
                 <img
+                  key={selectedMedia.url || product.images?.[0] || "placeholder"}
                   {...getResponsiveImageProps(
                     selectedMedia.url || product.images?.[0] || "/images/placeholder.jpg",
                     "detail"
