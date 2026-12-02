@@ -14,7 +14,11 @@ import { productsService } from "../services/products";
 import type { Product } from "../types";
 import { WHATSAPP_URL } from "../data/constants";
 import ProductCard from "../components/product/ProductCard";
-import { getMediaUrl } from "../utils/media";
+import {
+  getMediaUrl,
+  getResponsiveImageProps,
+  handleMediaImageError,
+} from "../utils/media";
 
 export default function ProductDetailPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -25,9 +29,16 @@ export default function ProductDetailPage() {
     type: "image",
     url: "",
   });
+  const [videoError, setVideoError] = useState(false);
+  const [prevSlug, setPrevSlug] = useState(slug);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+
+  if (slug !== prevSlug) {
+    setPrevSlug(slug);
+    setVideoError(false);
+  }
 
   useEffect(() => {
     if (!slug) return;
@@ -129,26 +140,26 @@ export default function ProductDetailPage() {
     <div className="min-h-screen bg-[#FAF8F5] py-10 md:py-16">
       {/* Breadcrumbs */}
       <div className="container-main max-w-6xl mb-8">
-        <div className="flex items-center gap-2 text-xs uppercase tracking-widest text-[#9B8B7E]">
+        <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-xs uppercase tracking-widest text-[#9B8B7E]">
           <Link to="/" className="hover:text-[#1C1814] transition-colors">
             Home
           </Link>
-          <span>/</span>
+          <span aria-hidden="true">/</span>
           <Link to="/collections" className="hover:text-[#1C1814] transition-colors">
             Collections
           </Link>
-          <span>/</span>
+          <span aria-hidden="true">/</span>
           <Link
             to={`/collections?category=${encodeURIComponent(product.category)}`}
             className="hover:text-[#1C1814] transition-colors"
           >
             {product.category}
           </Link>
-          <span>/</span>
-          <span className="text-[#1C1814] truncate max-w-[200px]">
+          <span aria-hidden="true">/</span>
+          <span className="text-[#1C1814] truncate max-w-[200px] sm:max-w-[320px]">
             {product.name}
           </span>
-        </div>
+        </nav>
       </div>
 
       {/* Main product showcase */}
@@ -163,7 +174,12 @@ export default function ProductDetailPage() {
                 {product.images?.map((img, idx) => (
                   <button
                     key={`img-${idx}`}
-                    onClick={() => setSelectedMedia({ type: "image", url: img })}
+                    type="button"
+                    onClick={() => {
+                      setVideoError(false);
+                      setSelectedMedia({ type: "image", url: img });
+                    }}
+                    aria-pressed={selectedMedia.type === "image" && selectedMedia.url === img}
                     className={`relative w-16 h-22 sm:w-20 sm:h-28 flex-shrink-0 border-2 transition-all overflow-hidden cursor-pointer ${
                       selectedMedia.type === "image" && selectedMedia.url === img
                         ? "border-[#C9A96E] shadow-sm"
@@ -172,14 +188,13 @@ export default function ProductDetailPage() {
                     title={`View photo ${idx + 1}`}
                   >
                     <img
-                      src={getMediaUrl(img)}
+                      src={getMediaUrl(img, 160)}
                       alt={`${product.name} view ${idx + 1}`}
-                      onError={(e) => {
-                        const target = e.currentTarget;
-                        if (!target.src.endsWith("/images/placeholder.jpg")) {
-                          target.src = "/images/placeholder.jpg";
-                        }
-                      }}
+                      loading="lazy"
+                      decoding="async"
+                      width={80}
+                      height={112}
+                      onError={(e) => handleMediaImageError(e, img)}
                       className="w-full h-full object-cover object-top"
                     />
                   </button>
@@ -189,7 +204,12 @@ export default function ProductDetailPage() {
                 {product.videos?.map((vid, vIdx) => (
                   <button
                     key={`vid-${vIdx}`}
-                    onClick={() => setSelectedMedia({ type: "video", url: vid })}
+                    type="button"
+                    onClick={() => {
+                      setVideoError(false);
+                      setSelectedMedia({ type: "video", url: vid });
+                    }}
+                    aria-pressed={selectedMedia.type === "video" && selectedMedia.url === vid}
                     className={`relative w-16 h-22 sm:w-20 sm:h-28 flex-shrink-0 border-2 transition-all overflow-hidden bg-black/90 cursor-pointer group/vid ${
                       selectedMedia.type === "video" && selectedMedia.url === vid
                         ? "border-[#C9A96E] shadow-sm"
@@ -197,12 +217,17 @@ export default function ProductDetailPage() {
                     }`}
                     title={`Play showcase video ${vIdx + 1}`}
                   >
-                    <video
-                      src={getMediaUrl(vid)}
-                      muted
-                      preload="metadata"
-                      className="w-full h-full object-cover opacity-60 group-hover/vid:opacity-80 transition-opacity"
-                    />
+                    {product.images?.[0] && (
+                      <img
+                        src={getMediaUrl(product.images[0], 160)}
+                        alt=""
+                        aria-hidden="true"
+                        loading="lazy"
+                        decoding="async"
+                        onError={(e) => handleMediaImageError(e, product.images?.[0])}
+                        className="w-full h-full object-cover object-top opacity-45 group-hover/vid:opacity-65 transition-opacity"
+                      />
+                    )}
                     <div className="absolute inset-0 flex flex-col items-center justify-center gap-1">
                       <div className="w-7 h-7 rounded-full bg-[#C9A96E] text-white flex items-center justify-center shadow-md">
                         <Play size={13} className="ml-0.5 fill-white" />
@@ -219,28 +244,54 @@ export default function ProductDetailPage() {
             {/* Main Media Viewport */}
             <div className="flex-1 relative aspect-[3/4] bg-[#F2EDE6] overflow-hidden border border-[#E0D8CE] shadow-sm group flex items-center justify-center">
               {selectedMedia.type === "video" ? (
-                <div className="w-full h-full bg-black flex items-center justify-center">
-                  <video
-                    key={selectedMedia.url}
-                    src={getMediaUrl(selectedMedia.url)}
-                    controls
-                    playsInline
-                    muted
-                    autoPlay
-                    poster={getMediaUrl(product.images?.[0] || "")}
-                    className="w-full h-full object-contain"
-                  />
-                </div>
+                videoError ? (
+                  <div className="w-full h-full bg-[#1C1814] text-[#FAF8F5] flex flex-col items-center justify-center p-8 text-center">
+                    <p className="text-sm font-medium mb-2" style={{ fontFamily: "var(--font-display)" }}>
+                      Video Preview Unavailable
+                    </p>
+                    <p className="text-xs text-[#C8BBA8] max-w-xs mb-5 leading-relaxed">
+                      This showcase clip could not be loaded right now. You can browse the product photography or request a video walkthrough on WhatsApp.
+                    </p>
+                    {product.images?.[0] && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setVideoError(false);
+                          setSelectedMedia({ type: "image", url: product.images[0] });
+                        }}
+                        className="btn-gold btn-sm"
+                      >
+                        View Product Photos
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <div className="w-full h-full bg-black flex items-center justify-center">
+                    <video
+                      key={selectedMedia.url}
+                      src={getMediaUrl(selectedMedia.url)}
+                      controls
+                      playsInline
+                      muted
+                      autoPlay
+                      preload="metadata"
+                      poster={product.images?.[0] ? getMediaUrl(product.images[0], 800) : undefined}
+                      onError={() => setVideoError(true)}
+                      className="w-full h-full object-contain"
+                    />
+                  </div>
+                )
               ) : (
                 <img
-                  src={getMediaUrl(selectedMedia.url || product.images?.[0] || "/images/placeholder.jpg")}
+                  key={selectedMedia.url || product.images?.[0] || "placeholder"}
+                  {...getResponsiveImageProps(
+                    selectedMedia.url || product.images?.[0] || "/images/placeholder.jpg",
+                    "detail"
+                  )}
                   alt={product.name}
-                  onError={(e) => {
-                    const target = e.currentTarget;
-                    if (!target.src.endsWith("/images/placeholder.jpg")) {
-                      target.src = "/images/placeholder.jpg";
-                    }
-                  }}
+                  fetchPriority="high"
+                  decoding="async"
+                  onError={(e) => handleMediaImageError(e, selectedMedia.url || product.images?.[0])}
                   className="w-full h-full object-cover object-top transition-transform duration-700 group-hover:scale-105"
                 />
               )}

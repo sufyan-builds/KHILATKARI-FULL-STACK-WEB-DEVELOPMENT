@@ -59,8 +59,9 @@ export default function AdminLayout() {
                     src="/images/logo-circle.png"
                     alt="KhilatKari"
                     className="w-full h-full object-cover object-center"
-                    width="1024"
-                    height="1024"
+                    width="40"
+                    height="40"
+                    decoding="async"
                   />
                 </picture>
               </div>
@@ -130,13 +131,17 @@ export default function AdminLayout() {
               <div className="flex items-center justify-between mb-8 pb-4 border-b border-[#3A3028]">
                 <div className="flex items-center gap-2.5">
                   <div className="w-8 h-8 shrink-0 rounded-full overflow-hidden border border-[#C9A96E]/50 shadow-xs flex items-center justify-center bg-[#FAF8F5]">
-                    <img
-                      src="/images/logo-circle.png"
-                      alt="KhilatKari"
-                      className="w-full h-full object-cover object-center"
-                      width="1024"
-                      height="1024"
-                    />
+                    <picture className="w-full h-full flex items-center justify-center">
+                      <source srcSet="/images/logo-circle.webp" type="image/webp" />
+                      <img
+                        src="/images/logo-circle.png"
+                        alt="KhilatKari"
+                        className="w-full h-full object-cover object-center"
+                        width="32"
+                        height="32"
+                        decoding="async"
+                      />
+                    </picture>
                   </div>
                   <span className="font-display font-semibold text-lg text-white">KhilatKari Admin</span>
                 </div>
@@ -188,13 +193,17 @@ export default function AdminLayout() {
           </button>
           <div className="hidden lg:flex items-center gap-2.5 text-xs uppercase tracking-widest text-[#9B8B7E] font-medium">
             <div className="w-6 h-6 shrink-0 rounded-full overflow-hidden border border-[#C9A96E]/40 flex items-center justify-center bg-[#FAF8F5]">
-              <img
-                src="/images/logo-circle.png"
-                alt="KhilatKari"
-                className="w-full h-full object-cover object-center"
-                width="1024"
-                height="1024"
-              />
+              <picture className="w-full h-full flex items-center justify-center">
+                <source srcSet="/images/logo-circle.webp" type="image/webp" />
+                <img
+                  src="/images/logo-circle.png"
+                  alt="KhilatKari"
+                  className="w-full h-full object-cover object-center"
+                  width="24"
+                  height="24"
+                  decoding="async"
+                />
+              </picture>
             </div>
             <span>KhilatKari Administration</span>
           </div>

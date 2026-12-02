@@ -19,8 +19,10 @@ export default function Footer() {
                     src="/images/logo-circle.png"
                     alt="KhilatKari"
                     className="w-full h-full object-cover object-center"
-                    width="1024"
-                    height="1024"
+                    width="48"
+                    height="48"
+                    loading="lazy"
+                    decoding="async"
                   />
                 </picture>
               </div>
@@ -125,10 +127,10 @@ export default function Footer() {
       {/* Bottom bar with distinct separator */}
       <div className="border-t border-[#2E2721] bg-[#161310]">
         <div className="container-main py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
-          <p className="text-[0.7rem] text-[#7A6B5E]">
+          <p className="text-[0.7rem] text-[#9B8B7E]">
             © {new Date().getFullYear()} KhilatKari. All rights reserved.
           </p>
-          <div className="flex items-center gap-2 text-[0.7rem] text-[#7A6B5E]">
+          <div className="flex items-center gap-2 text-[0.7rem] text-[#9B8B7E]">
             <span>Heritage in Every Stitch</span>
             <span>&bull;</span>
             <span className="font-urdu text-[0.75rem] text-[#C9A96E]">خلعت کاری</span>
