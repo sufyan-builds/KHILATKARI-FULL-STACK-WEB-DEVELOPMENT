@@ -131,9 +131,13 @@ export default function ProductDetailPage() {
         })
         .catch(() => {});
     } else {
-      navigator.clipboard.writeText(window.location.href);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2500);
+      navigator.clipboard
+        .writeText(window.location.href)
+        .then(() => {
+          setCopied(true);
+          setTimeout(() => setCopied(false), 2500);
+        })
+        .catch(() => {}); // clipboard not allowed by this browser
     }
   };
 
@@ -186,7 +190,7 @@ export default function ProductDetailPage() {
     <div className="min-h-screen bg-[#FAF8F5] py-10 md:py-16">
       {/* Breadcrumbs */}
       <div className="container-main max-w-6xl mb-8">
-        <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-xs uppercase tracking-widest text-[#9B8B7E]">
+        <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-xs uppercase tracking-widest text-text-muted">
           <Link to="/" className="py-2 hover:text-[#1C1814] transition-colors">
             Home
           </Link>
@@ -280,7 +284,7 @@ export default function ProductDetailPage() {
                       <div className="w-7 h-7 rounded-full bg-[#C9A96E] text-white flex items-center justify-center shadow-md">
                         <Play size={13} className="ml-0.5 fill-white" />
                       </div>
-                      <span className="text-[0.6rem] uppercase tracking-wider text-white font-semibold bg-black/60 px-1.5 py-0.5 rounded-xs">
+                      <span className="text-[0.75rem] uppercase tracking-wider text-white font-semibold bg-black/60 px-1.5 py-0.5 rounded-xs">
                         Video
                       </span>
                     </div>
@@ -290,7 +294,7 @@ export default function ProductDetailPage() {
             )}
 
             {/* Main Media Viewport */}
-            <div className="flex-1 relative aspect-[3/4] bg-[#F2EDE6] overflow-hidden border border-[#E0D8CE] shadow-sm group flex items-center justify-center">
+            <div className="flex-1 md:self-start relative aspect-[3/4] bg-[#F2EDE6] overflow-hidden border border-[#E0D8CE] shadow-sm group flex items-center justify-center">
               {selectedMedia.type === "video" ? (
                 videoError ? (
                   <div className="w-full h-full bg-[#1C1814] text-[#FAF8F5] flex flex-col items-center justify-center p-8 text-center">
@@ -366,11 +370,11 @@ export default function ProductDetailPage() {
             <div>
               {/* Category & Badges */}
               <div className="flex flex-wrap items-center gap-2.5 mb-3">
-                <span className="text-xs font-semibold tracking-[0.15em] uppercase text-[#C9A96E]">
+                <span className="text-xs font-semibold tracking-[0.15em] uppercase text-gold-text">
                   {product.category}
                 </span>
                 {product.featured && (
-                  <span className="px-2 py-0.5 text-[0.65rem] tracking-wider uppercase bg-[#C9A96E]/15 text-[#8C6B2D] border border-[#C9A96E]/30 font-medium">
+                  <span className="px-2 py-0.5 text-[0.75rem] tracking-wider uppercase bg-[#C9A96E]/15 text-gold-text border border-[#C9A96E]/30 font-medium">
                     Curated Signature
                   </span>
                 )}
@@ -381,7 +385,7 @@ export default function ProductDetailPage() {
                     AVAILABILITY_BADGE_STYLES[status.toLowerCase()] ??
                     "bg-gray-100 text-gray-600 border-gray-200";
                   return (
-                    <span className={`px-2 py-0.5 text-[0.65rem] tracking-wider uppercase border font-medium ${style}`}>
+                    <span className={`px-2 py-0.5 text-[0.75rem] tracking-wider uppercase border font-medium ${style}`}>
                       {status}
                     </span>
                   );
@@ -403,7 +407,7 @@ export default function ProductDetailPage() {
                     <span className="text-2xl font-semibold text-[#1C1814]">
                       PKR {product.price.toLocaleString()}
                     </span>
-                    <span className="text-xs text-[#9B8B7E] uppercase tracking-wider">
+                    <span className="text-xs text-text-muted uppercase tracking-wider">
                       (Inclusive of tailoring consultation)
                     </span>
                   </div>
@@ -430,24 +434,24 @@ export default function ProductDetailPage() {
               <div className="bg-[#F2EDE6]/60 border border-[#E0D8CE] p-4 sm:p-5 mb-8 space-y-3 text-xs sm:text-sm">
                 {product.fabric && (
                   <div className="flex justify-between items-baseline gap-3 border-b border-[#E0D8CE]/50 pb-2">
-                    <span className="text-[#9B8B7E] shrink-0">Fabric:</span>
+                    <span className="text-text-muted shrink-0">Fabric:</span>
                     <span className="font-medium text-[#1C1814] text-right">{product.fabric}</span>
                   </div>
                 )}
                 {product.craftsmanship && (
                   <div className="flex justify-between items-baseline gap-3 border-b border-[#E0D8CE]/50 pb-2">
-                    <span className="text-[#9B8B7E] shrink-0">Work & Craftsmanship:</span>
+                    <span className="text-text-muted shrink-0">Work & Craftsmanship:</span>
                     <span className="font-medium text-[#1C1814] text-right">{product.craftsmanship}</span>
                   </div>
                 )}
                 {product.color && (
                   <div className="flex justify-between items-baseline gap-3 border-b border-[#E0D8CE]/50 pb-2">
-                    <span className="text-[#9B8B7E] shrink-0">Colorway:</span>
+                    <span className="text-text-muted shrink-0">Colorway:</span>
                     <span className="font-medium text-[#1C1814] text-right">{product.color}</span>
                   </div>
                 )}
                 <div className="flex justify-between items-baseline gap-3">
-                  <span className="text-[#9B8B7E] shrink-0">Sizing & Fitting:</span>
+                  <span className="text-text-muted shrink-0">Sizing & Fitting:</span>
                   <span className="font-medium text-[#1C1814] text-right">
                     {product.sizes && product.sizes.length > 0
                       ? product.sizes.join(", ")
@@ -480,7 +484,7 @@ export default function ProductDetailPage() {
               </div>
 
               {/* Luxury Guarantee */}
-              <div className="border-t border-[#E0D8CE] pt-6 space-y-3 text-xs text-[#6B5B4E]">
+              <div className="border-t border-[#E0D8CE] pt-6 space-y-3 text-sm text-[#6B5B4E]">
                 <div className="flex items-start gap-2.5">
                   <ShieldCheck size={16} className="text-[#C9A96E] flex-shrink-0 mt-0.5" />
                   <span>
@@ -510,7 +514,7 @@ export default function ProductDetailPage() {
                 More from {product.category}
               </h2>
             </div>
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4 md:gap-6">
+            <div className="card-row" style={{ "--per-row": 3 } as React.CSSProperties}>
               {relatedProducts.map((rel) => (
                 <ProductCard key={rel.id} product={rel} />
               ))}

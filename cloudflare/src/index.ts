@@ -2,13 +2,15 @@
 import * as catalog from "./catalog";
 import * as content from "./content";
 import { type Env, HttpError, fail, ok } from "./lib";
-import { handleUpload, serveMedia } from "./media";
+import { handleUpload, handleVariant, listMedia, purgeMedia, serveMedia, setTrashed } from "./media";
 import * as S from "./schemas";
 import {
-  type AdminSession, authenticate, checkOrigin, clearCookie, createSession, destroySession, getSession, ipKey,
-  rateLimit, requireAdmin, sessionCookie, verifyTurnstile,
+  type AdminSession, authenticate, changePassword, checkOrigin, clearCookie, createSession, destroySession, getSession, ipKey,
+  publicConfig, rateLimit, requireAdmin, sessionCookie, verifyTurnstile,
 } from "./security";
 import { robots, servePage, sitemap } from "./seo";
+
+export { PasswordHasher } from "./password";
 
 interface Ctx {
   env: Env;
@@ -38,28 +40,27 @@ const PUBLIC: Route[] = [
     await env.DB.prepare("SELECT 1").first();
     return ok(null, "KhilatKari API is running");
   }],
+  ["GET", /^\/api\/config$/, async ({ env }) => ok(publicConfig(env))],
   ["GET", /^\/api\/homepage$/, async ({ env }) => ok(await content.getHomepage(env), "Homepage visual content retrieved")],
   ["GET", /^\/api\/categories$/, async ({ env }) => ok(await catalog.listCategories(env, "active"), "Categories retrieved successfully")],
   ["GET", /^\/api\/categories\/homepage$/, async ({ env }) => ok(await catalog.listCategories(env, "homepage"), "Homepage categories retrieved successfully")],
   ["GET", /^\/api\/categories\/([^/]+)$/, async ({ env, id }) => ok(found(await catalog.getCategory(env, id), "Category"), "Category retrieved successfully")],
   ["GET", /^\/api\/products$/, async ({ env, q }) => {
     const featured = q.get("featured");
-    return ok(
-      await catalog.listProducts(env, {
-        category: q.get("category") || undefined, search: q.get("search") || undefined,
-        featured: featured === null || featured === "" ? undefined : featured === "true" || featured === "1",
-        availableOnly: true, page: int(q, "page", 1, 10_000), limit: int(q, "limit", 24, 100),
-      }),
-      "Products retrieved successfully",
-    );
+    const list = await catalog.listProducts(env, {
+      category: q.get("category") || undefined, search: q.get("search") || undefined,
+      featured: featured === null || featured === "" ? undefined : featured === "true" || featured === "1",
+      availableOnly: true, page: int(q, "page", 1, 10_000), limit: int(q, "limit", 24, 100),
+    });
+    return ok({ ...list, products: list.products.map(catalog.forPublic) }, "Products retrieved successfully");
   }],
   ["GET", /^\/api\/products\/collections$/, async ({ env }) => ok(await catalog.collectionsSummary(env), "Collections retrieved successfully")],
-  ["GET", /^\/api\/products\/([^/]+)$/, async ({ env, id }) => ok(found(await catalog.getProduct(env, "slug", id), "Product"), "Product retrieved successfully")],
+  ["GET", /^\/api\/products\/([^/]+)$/, async ({ env, id }) => ok(catalog.forPublic(found(await catalog.getProduct(env, "slug", id), "Product")), "Product retrieved successfully")],
   ["POST", /^\/api\/appointments$/, async ({ env, req }) => {
     checkOrigin(env, req);
     await rateLimit(env, ipKey("appointment", req), 3, 60);
     const data = await S.readBody(req, S.AppointmentCreate, 16 * 1024);
-    await verifyTurnstile(env, req, data.turnstileToken);
+    await verifyTurnstile(env, req, data.turnstileToken, "booking");
     const a = await content.createAppointment(env, data);
     return ok(a, "Your appointment request has been received. We will contact you through WhatsApp to confirm the details.", 201);
   }],
@@ -67,9 +68,10 @@ const PUBLIC: Route[] = [
     checkOrigin(env, req);
     await rateLimit(env, ipKey("login", req), 5, 60);
     const data = await S.readBody(req, S.Login, 8 * 1024);
-    await verifyTurnstile(env, req, data.turnstileToken);
-    const admin = await authenticate(env, data.username, data.proof);
+    await verifyTurnstile(env, req, data.turnstileToken, "login");
+    const admin = await authenticate(env, data.username, data.password);
     if (!admin) return fail("Invalid username or password", 401);
+    await destroySession(env, req); // signing in again replaces this browser's old session
     const s = await createSession(env, admin.id);
     return ok({ username: admin.username, csrfToken: s.csrf }, "Login successful", 200, {
       "Set-Cookie": sessionCookie(req, s.token, s.maxAgeSeconds),
@@ -88,6 +90,15 @@ const ADMIN: Route[] = [
   ["POST", /^\/api\/admin\/auth\/logout$/, async ({ env, req }) => {
     await destroySession(env, req);
     return ok(null, "Signed out", 200, { "Set-Cookie": clearCookie(req) });
+  }],
+  ["POST", /^\/api\/admin\/auth\/password$/, async ({ env, req, admin }) => {
+    await rateLimit(env, ipKey("password", req), 5, 60);
+    const d = await S.readBody(req, S.PasswordChange, 8 * 1024);
+    await changePassword(env, admin, d.currentPassword, d.newPassword);
+    const s = await createSession(env, admin.adminId);
+    return ok({ username: admin.username, csrfToken: s.csrf }, "Password changed. Other devices have been signed out.", 200, {
+      "Set-Cookie": sessionCookie(req, s.token, s.maxAgeSeconds),
+    });
   }],
   ["GET", /^\/api\/admin\/stats$/, async ({ env }) => ok(await content.stats(env))],
 
@@ -137,6 +148,17 @@ const ADMIN: Route[] = [
   // One file per request, sent as the raw body: POST /api/admin/upload?name=photo.jpg
   ["POST", /^\/api\/admin\/upload$/, async ({ env, req, q, admin }) =>
     ok({ urls: [await handleUpload(env, req, q.get("name") || "", admin.adminId)] }, "File uploaded successfully", 201)],
+  // A smaller copy of an uploaded image, made by the browser: POST /api/admin/upload/variant?of=<key>&size=w480
+  ["POST", /^\/api\/admin\/upload\/variant$/, async ({ env, req, q }) =>
+    ok(await handleVariant(env, req, q.get("of") || "", q.get("size") || ""), "Image size saved", 201)],
+
+  ["GET", /^\/api\/admin\/media$/, async ({ env }) => ok(await listMedia(env))],
+  ["POST", /^\/api\/admin\/media\/([^/]+)\/trash$/, async ({ env, id }) => ok(await setTrashed(env, id, true), "Moved to the bin")],
+  ["POST", /^\/api\/admin\/media\/([^/]+)\/restore$/, async ({ env, id }) => ok(await setTrashed(env, id, false), "Restored")],
+  ["DELETE", /^\/api\/admin\/media\/([^/]+)$/, async ({ env, id }) => {
+    await purgeMedia(env, id);
+    return ok(null, "File permanently deleted");
+  }],
 ];
 
 async function updateStatus({ env, req, id }: Ctx) {
@@ -206,7 +228,7 @@ export default {
       } else if (path.startsWith("/media/")) {
         let key: string;
         try { key = decodeURIComponent(path.slice("/media/".length)); } catch { throw new HttpError(400, "Malformed URL"); }
-        res = await serveMedia(env, req, key);
+        res = await serveMedia(env, req, key, url.searchParams);
       } else if (path === "/sitemap.xml") {
         res = await sitemap(env);
       } else if (path === "/robots.txt") {

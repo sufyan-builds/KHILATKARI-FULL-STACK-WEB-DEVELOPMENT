@@ -1,0 +1,29 @@
+import api from "./api";
+import type { ApiResponse } from "../types";
+
+export interface MediaFile {
+  id: string;
+  url: string;
+  name: string;
+  contentType: string;
+  sizeBytes: number;
+  createdAt: string;
+  sizes: string[];
+  usedIn: string[];
+  trashedAt: string | null;
+  canTrash: boolean;
+  canPurge: boolean;
+}
+export interface MediaLibrary {
+  files: MediaFile[];
+  graceDays: number;
+  binDays: number;
+  purgeEnabled: boolean;
+}
+
+export const mediaLibraryService = {
+  list: async () => (await api.get<ApiResponse<MediaLibrary>>("/admin/media")).data.data!,
+  trash: async (id: string) => (await api.post<ApiResponse<MediaFile>>(`/admin/media/${id}/trash`)).data.data!,
+  restore: async (id: string) => (await api.post<ApiResponse<MediaFile>>(`/admin/media/${id}/restore`)).data.data!,
+  purge: async (id: string) => void (await api.delete(`/admin/media/${id}`)),
+};

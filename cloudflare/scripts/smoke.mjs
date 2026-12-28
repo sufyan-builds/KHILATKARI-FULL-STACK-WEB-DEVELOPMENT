@@ -1,8 +1,9 @@
 // End-to-end smoke test against a RUNNING local Worker (`npm run dev`). Uses only localhost.
 // Usage: node scripts/smoke.mjs        Creates one product, one image and one booking; the product is removed again.
 import { readFileSync } from "node:fs";
-import { loginProof } from "../../frontend/src/utils/loginProof.ts";
 const BASE = "http://localhost:8787";
+// Accepted only by Cloudflare's published test secret, which is what .dev.vars.example contains
+const TOKEN = "XXXX.DUMMY.TOKEN.XXXX";
 const creds = JSON.parse(readFileSync(new URL("../.local-admin.json", import.meta.url), "utf8"));
 let failed = 0;
 const check = (name, pass, info = "") => { if (!pass) failed++; console.log(`${pass ? "PASS" : "FAIL"}  ${name} ${info}`); };
@@ -28,7 +29,7 @@ const list = (await (await call("/api/products")).json()).data;
 check("D1 returns the seeded products", list.total >= 2, `total=${list.total}`);
 check("admin API is closed without a session", (await call("/api/admin/stats")).status === 401);
 
-const login = await call("/api/admin/auth/login", "POST", { username: creds.username, proof: await loginProof(creds.username, creds.password) });
+const login = await call("/api/admin/auth/login", "POST", { ...creds, turnstileToken: TOKEN });
 check("login", login.status === 200, String(login.status));
 cookie = login.headers.get("set-cookie").split(";")[0];
 csrf = (await login.json()).data.csrfToken;
@@ -47,15 +48,16 @@ video.set([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d]);
 const vup = await upload("large.mp4", video);
 check("upload a 45 MB file", vup.status === 201, String(vup.status));
 
-const made = await call("/api/admin/products", "POST", { name: "Smoke Test Piece", category: "Kamdani", images: [url] });
+const made = await call("/api/admin/products", "POST", { name: "Smoke Test Piece", category: "Kamdani", images: [url], price: 95000 });
 const p = (await made.json()).data;
 check("create product with that image", made.status === 201, p?.slug);
 check("public page exists", (await call(`/products/${p.slug}`)).status === 200);
+check("price on request is not sent to visitors", (await (await call(`/api/products/${p.slug}`)).json()).data.price === null);
 check("delete it", (await call(`/api/admin/products/${p.id}`, "DELETE")).status === 200);
 check("public page is gone", (await call(`/products/${p.slug}`)).status === 404);
 
 const b = await call("/api/appointments", "POST", {
-  customerName: "Smoke Test", phone: "03001234567", city: "Lahore", preferredDate: "2027-01-20", preferredTime: "Afternoon", collection: "Kamdani",
+  customerName: "Smoke Test", phone: "03001234567", city: "Lahore", preferredDate: "2027-01-20", preferredTime: "Afternoon", collection: "Kamdani", turnstileToken: TOKEN,
 });
 check("book an appointment", b.status === 201, String(b.status));
 check("logout", (await call("/api/admin/auth/logout", "POST")).status === 200);

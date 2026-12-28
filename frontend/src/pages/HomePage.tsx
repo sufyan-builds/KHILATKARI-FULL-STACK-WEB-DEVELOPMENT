@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight, MapPin } from "lucide-react";
+import { ArrowRight, MapPin, Pause, Play } from "lucide-react";
 import { BRAND, CITIES, APPOINTMENT_PROCESS, WHATSAPP_URL } from "../data/constants";
 import { productsService } from "../services/products";
 import { homepageService, type HomepageContentConfig } from "../services/homepage";
@@ -45,6 +45,7 @@ export default function HomePage() {
     if (typeof window === "undefined" || !window.matchMedia) return false;
     return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   });
+  const [heroPaused, setHeroPaused] = useState(false);
   const [touchStart, setTouchStart] = useState<number | null>(null);
   const [touchEnd, setTouchEnd] = useState<number | null>(null);
   const [featuredProducts, setFeaturedProducts] = useState<Product[]>(getCachedInitialProducts);
@@ -152,7 +153,7 @@ export default function HomePage() {
 
   // Auto-advance hero image if more than 1 valid slide (respects reduced motion)
   useEffect(() => {
-    if (validHeroSlides.length <= 1 || prefersReducedMotion) return;
+    if (validHeroSlides.length <= 1 || prefersReducedMotion || heroPaused) return;
     const timer = setInterval(() => {
       setHeroSlide((prev) => {
         const current = prev.idx % validHeroSlides.length;
@@ -163,7 +164,7 @@ export default function HomePage() {
       });
     }, 6000);
     return () => clearInterval(timer);
-  }, [validHeroSlides.length, prefersReducedMotion]);
+  }, [validHeroSlides.length, prefersReducedMotion, heroPaused]);
 
   const goToPrevSlide = () => selectSlide(safeHeroIdx - 1);
   const goToNextSlide = () => selectSlide(safeHeroIdx + 1);
@@ -216,7 +217,7 @@ export default function HomePage() {
 
         return (
           <section
-            className="relative bg-[#1C1814] min-h-[500px] sm:min-h-[520px] md:min-h-[560px] h-auto sm:h-[75vh] md:h-[82vh] max-h-none sm:max-h-[740px] overflow-hidden flex items-center"
+            className="on-dark relative bg-[#1C1814] min-h-[500px] sm:min-h-[520px] md:min-h-[560px] h-auto sm:h-[75vh] md:h-[82vh] max-h-none sm:max-h-[740px] overflow-hidden flex items-center"
             id="hero"
             aria-roledescription="carousel"
             aria-label="Featured collections showcase"
@@ -306,7 +307,7 @@ export default function HomePage() {
             <div className="relative z-10 w-full container-main flex flex-col justify-center py-12 pb-16 sm:py-0">
               <div className="max-w-2xl">
                 <div className="flex items-center gap-2 mb-2 sm:mb-3">
-                  <p className="section-label text-[#C9A96E] tracking-[0.25em] text-[0.68rem] sm:text-xs">
+                  <p className="section-label text-[#C9A96E] tracking-[0.25em] text-[0.75rem] sm:text-xs">
                     KHILATKARI
                   </p>
                   <span className="text-[#C9A96E]/50 text-xs">&bull;</span>
@@ -373,6 +374,16 @@ export default function HomePage() {
                     />
                   </button>
                 ))}
+                {!prefersReducedMotion && (
+                  <button
+                    type="button"
+                    onClick={() => setHeroPaused(!heroPaused)}
+                    className="w-8 h-8 ml-1 flex items-center justify-center text-white/80 hover:text-white cursor-pointer"
+                    aria-label={heroPaused ? "Play slideshow" : "Pause slideshow"}
+                  >
+                    {heroPaused ? <Play size={14} /> : <Pause size={14} />}
+                  </button>
+                )}
               </div>
             )}
           </section>
@@ -382,7 +393,7 @@ export default function HomePage() {
       {/* ── APPOINTMENT NOTE BANNER ────────────────── */}
       <section className="bg-[#1C1814] py-3.5 sm:py-4" id="appointment-banner">
         <div className="container-main">
-          <div className="flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-4 text-center text-[0.68rem] sm:text-xs tracking-[0.14em] uppercase text-[#C9A96E]">
+          <div className="flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-4 text-center text-[0.75rem] sm:text-xs tracking-[0.14em] uppercase text-[#C9A96E]">
             <span>By Private Appointment Only — Not a Walk-In Store</span>
             <span className="hidden sm:inline text-[#4A3D33]">&bull;</span>
             <a
@@ -416,20 +427,20 @@ export default function HomePage() {
             </div>
           ) : categoriesError ? (
             <div className="text-center py-12">
-              <p className="text-[#9B8B7E] text-sm mb-4">Unable to load collection categories at this time.</p>
+              <p className="text-text-muted text-sm mb-4">Unable to load collection categories at this time.</p>
               <Link to="/collections" className="btn-outline">
                 Browse Full Lookbook <ArrowRight size={15} />
               </Link>
             </div>
           ) : homepageCategories.length === 0 ? (
             <div className="text-center py-12">
-              <p className="text-[#9B8B7E] text-sm mb-4">No featured collections currently highlighted.</p>
+              <p className="text-text-muted text-sm mb-4">No featured collections currently highlighted.</p>
               <Link to="/collections" className="btn-outline">
                 View All Collections <ArrowRight size={15} />
               </Link>
             </div>
           ) : (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4 md:gap-6">
+            <div className="card-row" style={{ "--per-row": Math.min(5, Math.max(3, homepageCategories.length)) } as React.CSSProperties}>
               {homepageCategories.map((col) => {
                 const targetQuery = col.slug || col.name;
                 const framing = col.imagePosition;
@@ -481,7 +492,7 @@ export default function HomePage() {
                         >
                           {col.name}
                         </h3>
-                        <p className="text-[#D4C8BC] text-[0.65rem] sm:text-[0.7rem] leading-snug line-clamp-2">
+                        <p className="text-[#D4C8BC] text-[0.75rem] sm:text-[0.75rem] leading-snug line-clamp-2">
                           {col.homepageDescription || col.description || ""}
                         </p>
                       </div>
@@ -508,7 +519,7 @@ export default function HomePage() {
             <h2 className="text-display-md text-[#1C1814]" style={{ fontFamily: "var(--font-display)" }}>
               Featured Pieces
             </h2>
-            <p className="text-sm text-[#9B8B7E] mt-2">Available for private viewing by appointment</p>
+            <p className="text-sm text-text-muted mt-2">Available for private viewing by appointment</p>
             <div className="divider-gold" />
           </div>
 
@@ -527,10 +538,10 @@ export default function HomePage() {
             </div>
           ) : featuredProducts.length === 0 ? (
             <div className="text-center py-16">
-              <p className="text-[#9B8B7E]">No featured products yet. Add products from the admin panel.</p>
+              <p className="text-text-secondary">Our featured pieces are being refreshed. The full collection is open to explore.</p>
             </div>
           ) : (
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4 md:gap-6">
+            <div className="card-row" style={{ "--per-row": 3 } as React.CSSProperties}>
               {featuredProducts.map((product) => (
                 <ProductCard key={product.id} product={product} />
               ))}
@@ -618,7 +629,7 @@ export default function HomePage() {
               // Placeholder / Empty state when no visual configured
               return (
                 <div className="relative overflow-hidden aspect-[4/5] bg-[#F2EDE6] border border-[#E0D8CE] flex flex-col items-center justify-center p-8 text-center">
-                  <div className="w-16 h-16 rounded-full border border-[#C9A96E]/50 flex items-center justify-center text-[#C9A96E] mb-4 font-serif text-lg font-semibold">
+                  <div className="w-16 h-16 rounded-full border border-[#C9A96E]/50 flex items-center justify-center text-gold-text mb-4 font-serif text-lg font-semibold">
                     KK
                   </div>
                   <h3 className="font-serif text-lg text-[#1C1814] mb-2">{exp?.title || "The Private Viewing Experience"}</h3>
@@ -648,7 +659,7 @@ export default function HomePage() {
                 {APPOINTMENT_PROCESS.map((step) => (
                   <div key={step.step} className="flex gap-5 items-start">
                     <span
-                      className="text-[#C9A96E] font-medium text-lg flex-shrink-0 mt-0.5"
+                      className="text-gold-text font-medium text-lg flex-shrink-0 mt-0.5"
                       style={{ fontFamily: "var(--font-display)" }}
                     >
                       {step.step}
@@ -705,7 +716,7 @@ export default function HomePage() {
 
         return (
           <section className="bg-[#1C1814] overflow-hidden" id="gallery-strip">
-            <div className="flex h-56 sm:h-64 md:h-80 overflow-x-auto scrollbar-none snap-x snap-mandatory">
+            <div tabIndex={0} role="group" aria-label="Photo strip" className="flex h-56 sm:h-64 md:h-80 overflow-x-auto scrollbar-none snap-x snap-mandatory">
               {validStrip.map((item, i) => (
                 <div
                   key={item.id || i}
@@ -763,7 +774,7 @@ export default function HomePage() {
       <section className="py-12 md:py-16 bg-[#FAF8F5] border-y border-[#E0D8CE]" id="cities">
         <div className="container-main">
           <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-6 md:gap-10">
-            <p className="w-full sm:w-auto text-center sm:text-left text-[0.65rem] sm:text-xs tracking-[0.18em] uppercase text-[#9B8B7E] font-medium sm:mr-2">
+            <p className="w-full sm:w-auto text-center sm:text-left text-[0.75rem] sm:text-xs tracking-[0.18em] uppercase text-text-muted font-medium sm:mr-2">
               Available In
             </p>
             {CITIES.map((city, i) => (

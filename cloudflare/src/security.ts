@@ -1,36 +1,12 @@
-// Password hashing, sessions, CSRF, rate limiting, Turnstile.
-import { Env, HttpError, b64, b64url, clientIp, fromB64, nowIso, timingSafeEqual } from "./lib";
-
-// ---------- Password verification ----------
-// Workers Free allows 10 ms of CPU per request. A useful PBKDF2 count costs ~100 ms, so stretching on the
-// server is not possible there. Instead ("server relief"):
-//   browser:  proof  = PBKDF2-SHA256(password, salt = context + username, 600,000 iterations)
-//   server:   stored = "v1$" + HMAC-SHA256(AUTH_PEPPER, proof)
-// A leaked database is useless without the pepper (a Worker secret, never stored in D1), and even with it
-// every guess still costs 600,000 iterations. A stolen database row cannot be replayed as a login,
-// because the server hashes what it receives. The plain password never leaves the browser.
-async function pepperedMac(env: Env, proof: string): Promise<Uint8Array> {
-  if (!env.AUTH_PEPPER || env.AUTH_PEPPER.length < 32) throw new Error("AUTH_PEPPER is not configured"); // fail closed
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(env.AUTH_PEPPER), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  return new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(proof)));
-}
-
-export async function hashProof(env: Env, proof: string): Promise<string> {
-  return `v1$${b64(await pepperedMac(env, proof))}`;
-}
-
-export async function verifyProof(env: Env, proof: string, stored: string): Promise<boolean> {
-  const actual = await pepperedMac(env, proof);
-  if (!stored.startsWith("v1$")) return false;
-  try {
-    return timingSafeEqual(actual, fromB64(stored.slice(3)));
-  } catch {
-    return false;
-  }
-}
+// Sessions, CSRF, login, rate limiting, Turnstile. Password hashing is in password.ts.
+import { Env, HttpError, b64url, clientIp, nowIso, timingSafeEqual } from "./lib";
+import { hash, verify } from "./password";
 
 // ---------- Sessions ----------
-export const SESSION_COOKIE = "kk_session";
+// The __Host- prefix makes browsers refuse a cookie of this name set by another subdomain or without Secure.
+// Browsers do not allow it on plain http, so local development uses the bare name.
+const isHttps = (req: Request) => new URL(req.url).protocol === "https:";
+export const cookieName = (req: Request) => (isHttps(req) ? "__Host-kk_session" : "kk_session");
 
 export async function sha256Hex(s: string): Promise<string> {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
@@ -76,9 +52,8 @@ export function cookieValue(req: Request, name: string): string | null {
 }
 
 export function sessionCookie(req: Request, token: string, maxAge: number): string {
-  const secure = new URL(req.url).protocol === "https:";
   // HttpOnly: JS (and any XSS) cannot read it. SameSite=Strict: not sent on cross-site requests.
-  return `${SESSION_COOKIE}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${secure ? "; Secure" : ""}`;
+  return `${cookieName(req)}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${isHttps(req) ? "; Secure" : ""}`;
 }
 
 export function clearCookie(req: Request): string {
@@ -86,7 +61,7 @@ export function clearCookie(req: Request): string {
 }
 
 export async function getSession(env: Env, req: Request): Promise<AdminSession | null> {
-  const token = cookieValue(req, SESSION_COOKIE);
+  const token = cookieValue(req, cookieName(req));
   if (!token) return null;
   const row = await env.DB.prepare(
     `SELECT s.admin_id AS adminId, a.username AS username, s.csrf_token AS csrfToken, s.expires_at AS expiresAt
@@ -99,7 +74,7 @@ export async function getSession(env: Env, req: Request): Promise<AdminSession |
 }
 
 export async function destroySession(env: Env, req: Request) {
-  const token = cookieValue(req, SESSION_COOKIE);
+  const token = cookieValue(req, cookieName(req));
   if (token) await env.DB.prepare("DELETE FROM sessions WHERE token_hash = ?").bind(await sha256Hex(token)).run();
 }
 
@@ -135,45 +110,77 @@ export function allowedOrigins(env: Env): string[] {
 }
 
 // ---------- Login ----------
-export async function authenticate(env: Env, username: string, proof: string) {
+export async function authenticate(env: Env, username: string, password: string) {
   const admin = await env.DB.prepare("SELECT id, username, password_hash FROM admins WHERE username = ?")
     .bind(username)
     .first<{ id: string; username: string; password_hash: string }>();
-  const valid = await verifyProof(env, proof, admin ? admin.password_hash : "v1$"); // same work for unknown users
+  const valid = await verify(env, password, admin?.password_hash ?? null); // same work for unknown users
   return admin && valid ? { id: admin.id, username: admin.username } : null;
+}
+
+/** Needs the current password, and signs out every session including this one (the caller issues a new one). */
+export async function changePassword(env: Env, admin: AdminSession, current: string, next: string) {
+  if (!(await authenticate(env, admin.username, current))) throw new HttpError(400, "Your current password is not correct");
+  const stored = await hash(env, next);
+  await env.DB.batch([
+    env.DB.prepare("UPDATE admins SET password_hash = ? WHERE id = ?").bind(stored, admin.adminId),
+    env.DB.prepare("DELETE FROM sessions WHERE admin_id = ?").bind(admin.adminId),
+  ]);
 }
 
 // ---------- Rate limiting (fixed window, stored in D1 so it holds across isolates) ----------
 export async function rateLimit(env: Env, key: string, limit: number, windowSeconds: number) {
   const now = Math.floor(Date.now() / 1000);
+  // Once the limit is reached the WHERE clause matches nothing, so a flood costs no further database writes
+  // (writes are the scarcest free-tier quota) and RETURNING gives no row.
   const row = await env.DB.prepare(
     `INSERT INTO rate_limits (key, window_start, count) VALUES (?1, ?2, 1)
      ON CONFLICT(key) DO UPDATE SET
        count = CASE WHEN ?2 - window_start >= ?3 THEN 1 ELSE count + 1 END,
        window_start = CASE WHEN ?2 - window_start >= ?3 THEN ?2 ELSE window_start END
-     RETURNING count, window_start`,
+     WHERE count < ?4 OR ?2 - window_start >= ?3
+     RETURNING count`,
   )
-    .bind(key, now, windowSeconds)
-    .first<{ count: number; window_start: number }>();
-  if (row && row.count > limit) {
-    const retry = Math.max(1, windowSeconds - (now - row.window_start));
-    throw new HttpError(429, "Too many requests. Please try again later.", null, { "Retry-After": String(retry) });
-  }
+    .bind(key, now, windowSeconds, limit)
+    .first();
+  if (!row) throw new HttpError(429, "Too many requests. Please try again in a minute.", null, { "Retry-After": String(windowSeconds) });
 }
 
-export const ipKey = (scope: string, req: Request) => `${scope}:ip:${clientIp(req)}`;
+/** An IPv6 customer controls a whole /64, so the limit applies to that network, not to one address in it. */
+export function ipNetwork(ip: string): string {
+  if (!ip.includes(":") || ip.includes(".")) return ip;
+  const [head, tail] = ip.toLowerCase().split("::");
+  const left = head ? head.split(":") : [];
+  const right = tail ? tail.split(":") : [];
+  const groups = tail === undefined ? left : [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill("0"), ...right];
+  return groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":") + "::/64";
+}
 
-// ---------- Turnstile (optional, enabled only when TURNSTILE_SECRET is configured) ----------
-export async function verifyTurnstile(env: Env, req: Request, token: string | undefined) {
-  if (!env.TURNSTILE_SECRET) return; // not configured: skip (documented; enable before launch)
-  if (!token) throw new HttpError(400, "Verification challenge required");
+export const ipKey = (scope: string, req: Request) => `${scope}:ip:${ipNetwork(clientIp(req))}`;
+
+// ---------- Turnstile ----------
+// On when TURNSTILE_SECRET is set. Local development uses Cloudflare's published test keys (.dev.vars.example).
+interface Verdict { success?: boolean; action?: string; hostname?: string; metadata?: { result_with_testing_key?: boolean } }
+
+export async function verifyTurnstile(env: Env, req: Request, token: string | undefined, action: "booking" | "login") {
+  if (!env.TURNSTILE_SECRET) return;
+  if (!token) throw new HttpError(400, "Please complete the security check and try again.");
   const body = new URLSearchParams({ secret: env.TURNSTILE_SECRET, response: token, remoteip: clientIp(req) });
-  let result: { success?: boolean } = {};
+  let v: Verdict;
   try {
-    const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body });
-    result = await r.json();
+    const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body, signal: AbortSignal.timeout(8000) });
+    v = await r.json();
   } catch {
-    throw new HttpError(503, "Verification service unavailable. Please try again.");
+    throw new HttpError(503, "The security check is unavailable right now. Please try again, or message us on WhatsApp.");
   }
-  if (!result.success) throw new HttpError(400, "Verification failed");
+  const production = env.ENVIRONMENT === "production";
+  const testKey = v.metadata?.result_with_testing_key === true;
+  // A token solved for another form or another site is not proof for this one. Test keys report placeholder values.
+  const matches = testKey ? !production : v.action === action && v.hostname === new URL(req.url).hostname;
+  if (!v.success || !matches) throw new HttpError(400, "The security check did not pass. Please try again.");
 }
+
+/** Public settings the page needs. The site key is public by design; the secret never leaves the Worker. */
+export const publicConfig = (env: Env) => ({
+  turnstileSiteKey: env.TURNSTILE_SECRET && env.TURNSTILE_SITE_KEY ? env.TURNSTILE_SITE_KEY : null,
+});

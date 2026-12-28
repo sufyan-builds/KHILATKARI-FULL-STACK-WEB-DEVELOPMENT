@@ -29,7 +29,6 @@ describe("media in R2", () => {
     const get = await call(url);
     expect(get.status).toBe(200);
     expect(get.headers.get("content-type")).toBe("image/png"); // not the text/html the client claimed
-    expect(get.headers.get("cache-control")).toContain("immutable");
     expect(new Uint8Array(await get.arrayBuffer())).toEqual(PNG);
     expect((await call(url, { headers: { "if-none-match": get.headers.get("etag")! } })).status).toBe(304);
     const head = await call(url, { method: "HEAD" });
@@ -77,9 +76,74 @@ describe("media in R2", () => {
     expect((await env.MEDIA.list()).objects.length).toBe(before);
   });
 
+  const sendCopy = (key: string, size: string, bytes: Uint8Array) =>
+    call(`/api/admin/upload/variant?of=${encodeURIComponent(key)}&size=${size}`, { method: "POST", session: s, body: bytes, headers: { "content-length": String(bytes.byteLength) } });
+  const webp = (fill: number) => Uint8Array.from([...new TextEncoder().encode("RIFF"), 0, 0, 0, 0, ...new TextEncoder().encode("WEBP"), ...Array(50).fill(fill)]);
+
+  it("serves resized copies, falls back safely and keeps the original private", async () => {
+    const [url] = (await body(await upload("a.png", PNG, "image/png"))).data.urls;
+    const key = url.replace("/media/", "");
+    const bytes = async (r: Response) => new Uint8Array(await r.arrayBuffer());
+    expect((await call(url)).headers.get("cache-control")).toBe("public, max-age=300"); // copies may still be on their way
+    expect((await Promise.all([sendCopy(key, "w480", webp(1)), sendCopy(key, "max", webp(2))])).map((r) => r.status)).toEqual([201, 201]);
+    const small = await call(url + "?w=480");
+    expect([small.headers.get("content-type"), small.headers.get("cache-control")]).toEqual(["image/webp", "public, max-age=31536000, immutable"]);
+    expect(await bytes(small)).toEqual(webp(1));
+    expect(await bytes(await call(url + "?w=960"))).toEqual(webp(2)); // no such copy: the largest one
+    expect(await bytes(await call(url))).toEqual(webp(2));
+    expect((await call(url + "?original=1")).status).toBe(403);
+    const original = await call(url + "?original=1", { session: s });
+    expect([await bytes(original), original.headers.get("cache-control")]).toEqual([PNG, "private, no-store"]);
+    expect(JSON.parse((await env.DB.prepare("SELECT variants FROM media_assets").first("variants")) as string).sort()).toEqual(["max", "w480"]);
+    expect((await sendCopy(key, "w481", webp(1))).status).toBe(400);
+    expect((await sendCopy(key, "w960", PNG)).status).toBe(400);
+    expect((await sendCopy("uploads/unknown.png", "w960", webp(1))).status).toBe(404);
+  });
+
+  it("only bins unused files after the grace period, and can restore them", async () => {
+    const [used] = (await body(await upload("used.png", PNG, "image/png"))).data.urls;
+    const [cover] = (await body(await upload("cover.png", PNG, "image/png"))).data.urls;
+    const [page] = (await body(await upload("page.png", PNG, "image/png"))).data.urls;
+    const [spare] = (await body(await upload("spare.png", PNG, "image/png"))).data.urls;
+    await call("/api/admin/products", { method: "POST", session: s, json: { name: "Uses it", images: [used] } });
+    await call("/api/admin/categories/c1", { method: "PUT", session: s, json: { coverImage: cover } });
+    await call("/api/admin/homepage", { method: "PUT", session: s, json: { galleryStrip: [{ imageUrl: page }] } });
+    const files = async () => (await body(await call("/api/admin/media", { session: s }))).data.files as any[];
+    const act = (id: string, what: string, method = "POST") => call(`/api/admin/media/${id}${what}`, { method, session: s });
+    let list = await files();
+    const of = (url: string) => list.find((f) => f.url === url);
+    expect([of(used).usedIn, of(cover).usedIn, of(page).usedIn, of(spare).usedIn]).toEqual([["Product: Uses it"], ["Category: Chikankari"], ["Website pages"], []]);
+    expect((await act(of(spare).id, "/trash")).status).toBe(409); // uploaded a moment ago
+    await env.DB.prepare("UPDATE media_assets SET created_at = '2026-01-01T00:00:00.000Z'").run();
+    for (const u of [used, cover, page]) expect((await act(of(u).id, "/trash")).status).toBe(409);
+    expect((await act(of(spare).id, "/trash")).status).toBe(200);
+    expect((await call(spare)).status).toBe(200); // the bin is reversible: nothing is deleted
+    expect((await body(await act(of(spare).id, "/restore"))).data.trashedAt).toBeNull();
+  });
+
+  it("deletes permanently only when enabled, 30 days binned and still unused", async () => {
+    const [url] = (await body(await upload("old.png", PNG, "image/png"))).data.urls;
+    await sendCopy(url.replace("/media/", ""), "max", webp(3));
+    const id = (await env.DB.prepare("SELECT id FROM media_assets").first("id")) as string;
+    const purge = (enabled: string) => worker.fetch(new Request(`${ORIGIN}/api/admin/media/${id}`, { method: "DELETE", headers: { cookie: s.cookie, "x-csrf-token": s.csrf } }), { ...env, MEDIA_PURGE_ENABLED: enabled });
+    const trashedAt = (iso: string | null) => env.DB.prepare("UPDATE media_assets SET trashed_at = ?").bind(iso).run();
+    await trashedAt("2026-01-01T00:00:00.000Z");
+    expect((await purge("false")).status).toBe(403);
+    await trashedAt(new Date().toISOString());
+    expect((await purge("true")).status).toBe(409);
+    await trashedAt("2026-01-01T00:00:00.000Z");
+    await call("/api/admin/categories/c1", { method: "PUT", session: s, json: { coverImage: url } });
+    expect((await purge("true")).status).toBe(409); // used again since it was binned
+    await call("/api/admin/categories/c1", { method: "PUT", session: s, json: { coverImage: "https://res.cloudinary.com/x/image/upload/v1/a.jpg" } });
+    const others = (await env.MEDIA.list()).objects.length;
+    expect((await purge("true")).status).toBe(200);
+    expect((await env.MEDIA.list()).objects.length).toBe(others - 2);
+    expect((await call(url)).status).toBe(404);
+  });
+
   it("does not expose keys outside uploads/", async () => {
     await env.MEDIA.put("private/backup.txt", "secret");
-    for (const p of ["/media/private/backup.txt", "/media/uploads/none.png", "/media/uploads%2F..%2Fprivate%2Fbackup.txt"]) {
+    for (const p of ["/media/private/backup.txt", "/media/variants/uploads/x/max", "/media/uploads/none.png", "/media/uploads%2F..%2Fprivate%2Fbackup.txt"]) {
       expect((await call(p)).status).toBe(404);
     }
   });

@@ -1,3 +1,4 @@
+import { isPhoto, makeImageCopies } from "../utils/imageSizes";
 import api from "./api";
 import type { ApiResponse, Product, ProductsResponse, CollectionSummary } from "../types";
 
@@ -208,12 +209,25 @@ export const productsService = {
     // One raw request per file: the Worker streams it straight into storage.
     const urls: string[] = [];
     for (const file of files) {
+      // Resize first: a photo this browser cannot open is reported before anything is stored.
+      const copies = isPhoto(file) ? await makeImageCopies(file) : [];
       const res = await api.post<ApiResponse<{ urls: string[] }>>("/admin/upload", file, {
         params: { name: file.name },
         headers: { "Content-Type": file.type || "application/octet-stream" },
         timeout: 300000, // large videos on a slow connection
       });
-      urls.push(...(res.data.data?.urls || []));
+      const url = res.data.data?.urls?.[0];
+      if (!url) throw new Error("The server did not return the uploaded file.");
+      await Promise.all(
+        copies.map(({ size, blob }) =>
+          api.post("/admin/upload/variant", blob, {
+            params: { of: url.replace(/^\/media\//, ""), size },
+            headers: { "Content-Type": blob.type },
+            timeout: 120000,
+          })
+        )
+      );
+      urls.push(url);
     }
     return urls;
   },

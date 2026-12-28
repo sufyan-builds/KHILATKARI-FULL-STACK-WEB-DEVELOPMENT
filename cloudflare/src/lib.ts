@@ -1,4 +1,5 @@
 // Shared helpers: environment type, response envelope, errors, small utilities.
+import type { PasswordHasher } from "./password";
 
 export interface Env {
   DB: D1Database;
@@ -8,10 +9,13 @@ export interface Env {
   SITE_URL: string;
   ALLOWED_ORIGINS: string;
   SESSION_TTL_HOURS: string;
-  /** Secret, 32+ random characters. Required for admin login. */
-  AUTH_PEPPER?: string;
-  /** Optional. When set, public forms require a valid Turnstile token. Secret: `wrangler secret put`. */
+  /** Runs scrypt. Holds no data. */
+  PASSWORDS: DurableObjectNamespace<PasswordHasher>;
+  /** Set both or neither. With the secret set, booking and login need a valid token. Secret: `wrangler secret put`. */
   TURNSTILE_SECRET?: string;
+  TURNSTILE_SITE_KEY?: string;
+  /** "true" lets an admin permanently delete unused files that have been in the bin for 30 days. */
+  MEDIA_PURGE_ENABLED?: string;
 }
 
 export class HttpError extends Error {
@@ -50,19 +54,6 @@ export function b64url(bytes: Uint8Array): string {
   let s = "";
   for (const b of bytes) s += String.fromCharCode(b);
   return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-export function b64(bytes: Uint8Array): string {
-  let s = "";
-  for (const b of bytes) s += String.fromCharCode(b);
-  return btoa(s);
-}
-
-export function fromB64(s: string): Uint8Array {
-  const bin = atob(s);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
 }
 
 export function timingSafeEqual(a: Uint8Array, b: Uint8Array): boolean {

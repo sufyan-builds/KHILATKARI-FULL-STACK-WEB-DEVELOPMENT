@@ -7,3 +7,7 @@ node_modules/
 # The repository root ignores *.sql (database dumps). These two are source files.
 !migrations/*.sql
 !seed/seed.sql
+
+# Exports of the real database contain customer data. They never belong in Git.
+atlas-export/
+backups/

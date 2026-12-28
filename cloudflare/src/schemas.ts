@@ -158,9 +158,13 @@ export const StatusUpdate = z.object({
 
 export const Login = z.object({
   username: z.string().trim().min(1).max(100),
-  /** PBKDF2 output computed in the browser: 32 bytes, base64. See security.ts. */
-  proof: z.string().regex(/^[A-Za-z0-9+/]{43}=$/, "Invalid login proof"),
+  password: z.string().min(1).max(256), // the cap keeps hashing cost bounded
   turnstileToken: z.string().max(4096).optional(),
+});
+
+export const PasswordChange = z.object({
+  currentPassword: z.string().min(1).max(256),
+  newPassword: z.string().min(12, "Use at least 12 characters").max(256),
 });
 
 // ---------- Homepage CMS ----------
@@ -211,6 +215,7 @@ export const HomepageUpdate = z
 export async function readBody<T extends z.ZodType>(req: Request, schema: T, maxBytes = 512 * 1024): Promise<z.output<T>> {
   const type = req.headers.get("content-type") || "";
   if (!type.toLowerCase().includes("application/json")) throw new HttpError(415, "Expected application/json");
+  if (Number(req.headers.get("content-length") || 0) > maxBytes) throw new HttpError(413, "Request body too large"); // before buffering
   const raw = await req.text();
   if (raw.length > maxBytes) throw new HttpError(413, "Request body too large");
   let json: unknown;

@@ -109,7 +109,7 @@ export default function ContactPage() {
             <h3 className="font-semibold text-lg text-[#1C1814] mb-1" style={{ fontFamily: "var(--font-display)" }}>
               WhatsApp Concierge
             </h3>
-            <p className="text-xs text-[#9B8B7E] mb-4">Fastest response for appointments & inquiries</p>
+            <p className="text-sm text-text-muted mb-4">Fastest response for appointments & inquiries</p>
             <p className="text-sm font-semibold text-[#1C1814] mb-4">{BRAND.whatsappDisplay}</p>
             <a
               href={WHATSAPP_URL("Hello KhilatKari! I'd like to get in touch with you.")}
@@ -129,7 +129,7 @@ export default function ContactPage() {
             <h3 className="font-semibold text-lg text-[#1C1814] mb-1" style={{ fontFamily: "var(--font-display)" }}>
               Instagram
             </h3>
-            <p className="text-xs text-[#9B8B7E] mb-4">Follow latest releases, photoshoots & reels</p>
+            <p className="text-sm text-text-muted mb-4">Follow latest releases, photoshoots & reels</p>
             <p className="text-sm font-semibold text-[#1C1814] mb-4">{BRAND.instagramHandle}</p>
             <a
               href={BRAND.instagram}
@@ -149,7 +149,7 @@ export default function ContactPage() {
             <h3 className="font-semibold text-lg text-[#1C1814] mb-1" style={{ fontFamily: "var(--font-display)" }}>
               Service Coverage
             </h3>
-            <p className="text-xs text-[#9B8B7E] mb-4">Private home appointments offered in:</p>
+            <p className="text-sm text-text-muted mb-4">Private home appointments offered in:</p>
             <p className="text-xs font-semibold text-[#1C1814] mb-4 leading-relaxed">
               {CITIES.join(" · ")}
             </p>
@@ -162,14 +162,14 @@ export default function ContactPage() {
         {/* Form and FAQ Section */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
           {/* Quick Message Form */}
-          <div className="lg:col-span-6 bg-white border border-[#E0D8CE] p-8 shadow-sm">
+          <div className="lg:col-span-6 lg:self-start bg-white border border-[#E0D8CE] p-8 shadow-sm">
             <h2
               className="text-xl font-semibold text-[#1C1814] mb-2"
               style={{ fontFamily: "var(--font-display)" }}
             >
               Send an Instant Inquiry
             </h2>
-            <p className="text-xs text-[#9B8B7E] mb-6">
+            <p className="text-sm text-text-muted mb-6">
               Fill out this quick form and it will connect you directly to our WhatsApp concierge with your message ready.
             </p>
 
@@ -177,7 +177,7 @@ export default function ContactPage() {
               <div className="p-6 bg-[#FAF8F5] border border-[#E0D8CE] text-center">
                 <CheckCircle size={32} className="text-[#C9A96E] mx-auto mb-3" />
                 <h3 className="font-semibold text-[#1C1814] text-base mb-1">WhatsApp Ready</h3>
-                <p className="text-xs text-[#6B5B4E] mb-4">
+                <p className="text-sm text-[#6B5B4E] mb-4">
                   Your inquiry message has been prepared in WhatsApp. If WhatsApp did not open automatically, use the button below.
                 </p>
                 <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5">
@@ -301,7 +301,7 @@ export default function ContactPage() {
             >
               <HelpCircle size={20} className="text-[#C9A96E]" /> Frequently Asked Questions
             </h2>
-            <p className="text-xs text-[#9B8B7E] mb-6">
+            <p className="text-sm text-text-muted mb-6">
               Learn how our private appointment model works for your convenience.
             </p>
 
@@ -311,7 +311,7 @@ export default function ContactPage() {
                   <h3 className="text-sm font-semibold text-[#1C1814] mb-2">
                     {faq.q}
                   </h3>
-                  <p className="text-xs text-[#6B5B4E] leading-relaxed">
+                  <p className="text-sm text-[#6B5B4E] leading-relaxed">
                     {faq.a}
                   </p>
                 </div>

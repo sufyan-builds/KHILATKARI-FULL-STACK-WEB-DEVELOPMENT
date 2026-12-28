@@ -1,26 +1,42 @@
-# KhilatKari on Cloudflare (local proof of concept)
+# KhilatKari on Cloudflare (local, not deployed)
 
 One Worker serves the built frontend (`../frontend/dist`), the API (`/api`) and
-uploaded media (`/media`). Data is in D1, files are in R2. Everything here runs
-locally: `wrangler.jsonc` holds placeholder resource ids and nothing is deployed.
+uploaded media (`/media`). Data is in D1, files are in private R2, and a Durable
+Object without storage does the password hashing. Everything here runs locally:
+`wrangler.jsonc` holds placeholder resource ids.
+
+- [docs/MIGRATION.md](docs/MIGRATION.md): Atlas export and import, cutover checklist, backups, rollback
+- [docs/SECURITY.md](docs/SECURITY.md): what was reviewed, what changed, what is open
 
 ## Run it
 
     npm ci
     npm --prefix ../frontend ci
+    copy .dev.vars.example .dev.vars
     npm run setup     # build frontend, create local D1, seed it, create a local admin
     npm run dev       # http://localhost:8787
 
-`npm run setup` writes a random local admin password to `.local-admin.json` and a
-random `AUTH_PEPPER` to `.dev.vars`. Git ignores both files.
-Restart `npm run dev` after rebuilding the frontend.
+`npm run setup` writes a random local admin password to `.local-admin.json`. Git
+ignores it and `.dev.vars`. Restart `npm run dev` after rebuilding the frontend.
+
+`.dev.vars.example` contains Cloudflare's public Turnstile test keys. Real keys are
+set as Worker secrets at cutover, and the Worker refuses the test keys in production.
 
 ## Check it
 
     npm run typecheck
-    npm test
+    npm test                 # Worker tests
+    npm run e2e              # browser tests in Edge, on their own database (KK_BROWSER=chrome for Chrome)
     node scripts/smoke.mjs   # needs `npm run dev` running; writes test rows locally
     npm run check:media      # HEAD requests to the public media URLs
+
+## Photos
+
+The admin's browser makes smaller copies (480, 960, 1600 and at most 2400 pixels wide)
+when a photo is uploaded, and the site serves the size that fits. The original stays
+private. The Media library lists every upload and where it is used. An unused file can go
+to the bin after 7 days and can be restored. Deleting for good is switched off
+(`MEDIA_PURGE_ENABLED`). Cloudinary files are never touched.
 
 ## Know before merging
 

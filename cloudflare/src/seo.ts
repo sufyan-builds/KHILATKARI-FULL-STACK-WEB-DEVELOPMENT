@@ -1,11 +1,13 @@
 // Serves the SPA shell with the right status code and per-route metadata, plus sitemap.xml and robots.txt.
 import { ADMIN_META, NOT_FOUND_META, PUBLIC_ROUTES, productMeta, type RouteMeta } from "../../frontend/src/data/routeMeta";
+import { getResponsiveImageProps, type ResponsiveMediaPreset } from "../../frontend/src/utils/mediaUrls";
 import { getProduct, type Product } from "./catalog";
+import { getHomepage } from "./content";
 import type { Env } from "./lib";
 
 // Must match the <Route> list in frontend/src/App.tsx (a test checks this).
 export const ADMIN_ROUTE =
-  /^\/admin(?:\/(?:login|visuals|categories|appointments|products(?:\/new|\/[^/]+\/edit)?))?$/;
+  /^\/admin(?:\/(?:login|visuals|categories|appointments|media|account|products(?:\/new|\/[^/]+\/edit)?))?$/;
 
 const CSP = [
   "default-src 'self'",
@@ -29,6 +31,8 @@ interface Page {
   index: boolean;
   image?: string;
   ld?: unknown;
+  /** The photo at the top of the page and the size preset the page shows it with. */
+  lead?: [string, ResponsiveMediaPreset];
 }
 
 const site = (env: Env) => env.SITE_URL.replace(/\/$/, "");
@@ -57,6 +61,13 @@ function productLd(env: Env, p: Product) {
   return ld;
 }
 
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+
+function preload(p: { src?: string; srcSet?: string; sizes?: string }): string {
+  const set = p.srcSet ? ` imagesrcset="${esc(p.srcSet)}" imagesizes="${esc(p.sizes ?? "100vw")}"` : "";
+  return `<link rel="preload" as="image" fetchpriority="high" href="${esc(p.src ?? "")}"${set} />`;
+}
+
 async function resolvePage(env: Env, path: string): Promise<Page> {
   const notFound: Page = { status: 404, meta: NOT_FOUND_META, canonical: null, index: false };
   if (PUBLIC_ROUTES[path]) {
@@ -80,7 +91,7 @@ async function resolvePage(env: Env, path: string): Promise<Page> {
     if (!p) return notFound;
     return {
       status: 200, meta: productMeta(p), canonical: `${site(env)}/products/${encodeURIComponent(p.slug)}`,
-      index: p.available, image: p.images[0], ld: productLd(env, p),
+      index: p.available, image: p.images[0], ld: productLd(env, p), lead: p.images[0] ? [p.images[0], "detail"] : undefined,
     };
   }
   return notFound;
@@ -94,8 +105,15 @@ export async function servePage(env: Env, req: Request): Promise<Response> {
     return new Response(null, { status: 308, headers: { Location: clean + url.search } });
   }
   let page: Page;
+  let lead: string | undefined;
   try {
     page = await resolvePage(env, url.pathname);
+    if (url.pathname === "/") {
+      const hero = (await getHomepage(env)).heroSlides?.find((h: { imageUrl?: string; videoUrl?: string; mediaType?: string }) => h.imageUrl?.trim() || h.videoUrl?.trim());
+      if (hero?.imageUrl && hero.mediaType !== "video") page.lead = [hero.imageUrl, "hero"];
+    }
+    // The main photo is only known after the app has loaded its data. Naming it here lets the browser fetch it at once.
+    if (page.lead) lead = preload(getResponsiveImageProps(...page.lead));
   } catch (e) {
     // Database trouble must not take the whole page down: serve the shell, the app shows its own error state.
     console.error(JSON.stringify({ level: "error", at: "servePage", message: String(e) }));
@@ -123,7 +141,7 @@ export async function servePage(env: Env, req: Request): Promise<Response> {
     .on('meta[property="og:image"]', set(image))
     .on("head", {
       element(el) {
-        const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+        if (lead) el.append(lead, { html: true });
         if (page.canonical) {
           el.append(`<link rel="canonical" href="${esc(page.canonical)}" />`, { html: true });
           el.append(`<meta property="og:url" content="${esc(page.canonical)}" />`, { html: true });

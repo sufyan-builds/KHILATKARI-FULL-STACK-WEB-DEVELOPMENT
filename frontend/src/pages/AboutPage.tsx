@@ -37,7 +37,7 @@ function CollageImg({
         className={`${className} bg-[#F2EDE6] flex items-center justify-center`}
         aria-hidden="true"
       >
-        <div className="w-12 h-12 rounded-full border border-[#C9A96E]/50 flex items-center justify-center text-[#C9A96E] font-serif text-sm font-semibold">
+        <div className="w-12 h-12 rounded-full border border-[#C9A96E]/50 flex items-center justify-center text-gold-text font-serif text-sm font-semibold">
           KK
         </div>
       </div>
@@ -221,7 +221,7 @@ export default function AboutPage() {
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             <div className="bg-white p-8 border border-[#E0D8CE] shadow-xs">
-              <span className="text-xs uppercase tracking-widest text-[#C9A96E] font-semibold block mb-2">
+              <span className="text-xs uppercase tracking-widest text-gold-text font-semibold block mb-2">
                 Technique 01
               </span>
               <h3 className="text-xl font-semibold text-[#1C1814] mb-3" style={{ fontFamily: "var(--font-display)" }}>
@@ -233,7 +233,7 @@ export default function AboutPage() {
             </div>
 
             <div className="bg-white p-8 border border-[#E0D8CE] shadow-xs">
-              <span className="text-xs uppercase tracking-widest text-[#C9A96E] font-semibold block mb-2">
+              <span className="text-xs uppercase tracking-widest text-gold-text font-semibold block mb-2">
                 Technique 02
               </span>
               <h3 className="text-xl font-semibold text-[#1C1814] mb-3" style={{ fontFamily: "var(--font-display)" }}>
@@ -245,7 +245,7 @@ export default function AboutPage() {
             </div>
 
             <div className="bg-white p-8 border border-[#E0D8CE] shadow-xs">
-              <span className="text-xs uppercase tracking-widest text-[#C9A96E] font-semibold block mb-2">
+              <span className="text-xs uppercase tracking-widest text-gold-text font-semibold block mb-2">
                 Technique 03
               </span>
               <h3 className="text-xl font-semibold text-[#1C1814] mb-3" style={{ fontFamily: "var(--font-display)" }}>
@@ -279,7 +279,7 @@ export default function AboutPage() {
               <h3 className="text-base font-semibold text-[#1C1814] mb-2" style={{ fontFamily: "var(--font-display)" }}>
                 {v.title}
               </h3>
-              <p className="text-xs text-[#6B5B4E] leading-relaxed">{v.desc}</p>
+              <p className="text-sm text-[#6B5B4E] leading-relaxed">{v.desc}</p>
             </div>
           ))}
         </div>

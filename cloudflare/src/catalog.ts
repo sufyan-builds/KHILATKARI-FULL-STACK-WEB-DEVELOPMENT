@@ -33,6 +33,11 @@ function toProduct(r: ProductRow) {
 }
 export type Product = ReturnType<typeof toProduct>;
 
+/** For visitors: a price kept for a "price on request" piece is not sent. The site hides it, so the API must too. */
+export function forPublic(p: Product): Product {
+  return p.priceDisplayMode === "fixed_price" ? p : { ...p, price: null };
+}
+
 export async function listProducts(
   env: Env,
   q: { category?: string; search?: string; featured?: boolean; availableOnly: boolean; page: number; limit: number },

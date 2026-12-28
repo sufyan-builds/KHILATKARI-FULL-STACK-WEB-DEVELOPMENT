@@ -1,301 +1,158 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import {
-  Shirt,
-  Calendar,
-  Clock,
-  CheckCircle,
-  Plus,
-  ArrowRight,
-  ExternalLink,
-  Sparkles,
-  MessageCircle,
-  BarChart2,
-  RefreshCw,
-  XCircle,
-  MapPin,
-} from "lucide-react";
+import { ArrowRight, Plus, RefreshCw } from "lucide-react";
+import PageHead, { LoadError } from "../../components/admin/PageHead";
+import { statusOf } from "../../components/admin/appointmentStatus";
 import { authService } from "../../services/auth";
 import { appointmentsService } from "../../services/appointments";
 import type { AdminStats, Appointment } from "../../types";
+import { longDate, todayInPakistan } from "../../utils/pakistanDate";
 
 export default function DashboardPage() {
   const [stats, setStats] = useState<AdminStats | null>(null);
-  const [recentAppointments, setRecentAppointments] = useState<Appointment[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [recent, setRecent] = useState<Appointment[] | null>(null);
+  const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
 
+  const load = useCallback(() => {
+    Promise.all([authService.getStats(), appointmentsService.adminGetAll({ limit: 5 })])
+      .then(([s, a]) => {
+        setStats(s.data ?? null);
+        setRecent(a.data?.appointments ?? []);
+        setState("ready");
+      })
+      .catch(() => setState("failed"));
+  }, []);
+  useEffect(load, [load]);
   const refresh = () => {
-    setLoading(true);
-    Promise.all([
-      authService.getStats().catch(() => null),
-      appointmentsService.adminGetAll({ limit: 5 }).catch(() => null),
-    ]).then(([statsRes, aptsRes]) => {
-      if (statsRes?.success && statsRes.data) {
-        setStats(statsRes.data);
-      }
-      if (aptsRes?.success && aptsRes.data) {
-        setRecentAppointments(aptsRes.data.appointments);
-      }
-      setLoading(false);
-    });
+    setState("loading");
+    load();
   };
 
-  useEffect(() => {
-    refresh();
-  }, []);
+  const figure = (n?: number) => (stats ? n ?? 0 : "–");
+  const today = todayInPakistan();
+  const all = "/admin/appointments";
 
-  const appointmentStatCards = [
-    {
-      title: "Pending",
-      value: stats?.pendingAppointments ?? "—",
-      sub: "Awaiting WhatsApp outreach",
-      icon: <Clock className="text-amber-500" size={20} />,
-      link: "/admin/appointments?status=pending",
-      color: "border-l-amber-400",
-    },
-    {
-      title: "Contacted",
-      value: stats?.contactedAppointments ?? "—",
-      sub: "In discussion",
-      icon: <MessageCircle className="text-blue-500" size={20} />,
-      link: "/admin/appointments?status=contacted",
-      color: "border-l-blue-400",
-    },
-    {
-      title: "Confirmed",
-      value: stats?.confirmedAppointments ?? "—",
-      sub: "Scheduled home visits",
-      icon: <CheckCircle className="text-emerald-600" size={20} />,
-      link: "/admin/appointments?status=confirmed",
-      color: "border-l-emerald-400",
-    },
-    {
-      title: "Completed",
-      value: stats?.completedAppointments ?? "—",
-      sub: "Appointments done",
-      icon: <Sparkles className="text-purple-500" size={20} />,
-      link: "/admin/appointments?status=completed",
-      color: "border-l-purple-400",
-    },
-    {
-      title: "Today",
-      value: stats?.todayAppointments ?? "—",
-      sub: "Preferred date = today",
-      icon: <Calendar className="text-[#C9A96E]" size={20} />,
-      link: `/admin/appointments?date=${new Date().toISOString().split("T")[0]}`,
-      color: "border-l-[#C9A96E]",
-    },
-    {
-      title: "Upcoming",
-      value: stats?.upcomingAppointments ?? "—",
-      sub: "Confirmed / contacted",
-      icon: <BarChart2 className="text-teal-500" size={20} />,
-      link: "/admin/appointments?status=confirmed",
-      color: "border-l-teal-400",
-    },
-    {
-      title: "Cancelled",
-      value: stats?.cancelledAppointments ?? "—",
-      sub: "Did not proceed",
-      icon: <XCircle className="text-red-400" size={20} />,
-      link: "/admin/appointments?status=cancelled",
-      color: "border-l-red-300",
-    },
-    {
-      title: "Total Appointments",
-      value: stats?.totalAppointments ?? "—",
-      sub: "All time",
-      icon: <Calendar className="text-[#9B8B7E]" size={20} />,
-      link: "/admin/appointments",
-      color: "border-l-gray-300",
-    },
-  ];
+  const attention = [
+    { n: stats?.pendingAppointments ?? 0, one: "request waiting for a reply", many: "requests waiting for a reply", help: "Message the customer on WhatsApp, then mark the request as contacted.", to: `${all}?status=pending` },
+    { n: stats?.todayAppointments ?? 0, one: "appointment asked for today", many: "appointments asked for today", help: "Today is the customer's preferred date.", to: `${all}?date=${today}` },
+    { n: stats?.upcomingAppointments ?? 0, one: "visit coming up", many: "visits coming up", help: "Contacted or confirmed, from today onwards.", to: `${all}?status=confirmed` },
+  ].filter((x) => x.n > 0);
+
+  const cities = Object.entries(stats?.cityBreakdown ?? {});
+  const most = Math.max(1, ...cities.map(([, n]) => n));
 
   return (
-    <div className="space-y-8 max-w-7xl mx-auto">
-      {/* Welcome Banner */}
-      <div className="bg-[#1C1814] text-white p-6 md:p-8 rounded-xs border border-[#3A3028] flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-        <div>
-          <span className="text-[0.65rem] tracking-[0.2em] uppercase text-[#C9A96E] font-medium block mb-1">
-            Concierge Dashboard
-          </span>
-          <h1 className="text-2xl md:text-3xl font-semibold" style={{ fontFamily: "var(--font-display)" }}>
-            KhilatKari
-          </h1>
-          <p className="text-xs text-[#C8BBA8] mt-1">
-            Manage your handcrafted collection and coordinate private home appointments.
-          </p>
-        </div>
-        <div className="flex gap-3 flex-wrap">
-          <Link to="/admin/products/new" className="btn-gold btn-sm flex items-center gap-1.5">
-            <Plus size={16} /> Add New Piece
-          </Link>
-          <button
-            onClick={refresh}
-            className="btn-outline border-[#3A3028]! text-[#C8BBA8]! hover:bg-white! hover:text-[#1C1814]! btn-sm flex items-center gap-1.5"
-          >
-            <RefreshCw size={14} /> Refresh
-          </button>
-          <Link to="/" target="_blank" className="btn-outline border-white! text-white! hover:bg-white! hover:text-[#1C1814]! btn-sm flex items-center gap-1.5">
-            <ExternalLink size={14} /> Storefront
-          </Link>
-        </div>
-      </div>
-
-      {/* Product & Summary Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-        <Link
-          to="/admin/products"
-          className="bg-white border border-[#E0D8CE] p-6 rounded-xs hover:border-[#C9A96E] transition-all group block shadow-xs"
-        >
-          <div className="flex justify-between items-start mb-4">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#9B8B7E]">Total Pieces</span>
-            <div className="p-2 bg-[#FAF8F5] border border-[#E0D8CE] rounded-xs">
-              <Shirt className="text-[#C9A96E]" size={20} />
-            </div>
-          </div>
-          <div className="text-3xl font-semibold text-[#1C1814] mb-1" style={{ fontFamily: "var(--font-display)" }}>
-            {loading ? "..." : (stats?.totalProducts ?? "—")}
-          </div>
-          <p className="text-xs text-[#6B5B4E]">{stats?.featuredProducts ?? 0} featured on homepage</p>
+    <div className="max-w-7xl mx-auto">
+      <PageHead title="Dashboard" note={longDate(today)}>
+        <button type="button" onClick={refresh} disabled={state === "loading"} className="btn-outline btn-sm">
+          <RefreshCw size={14} aria-hidden /> Refresh
+        </button>
+        <Link to="/admin/products/new" className="btn-primary btn-sm">
+          <Plus size={16} aria-hidden /> Add a piece
         </Link>
+      </PageHead>
 
-        <div className="bg-[#F2EDE6] border border-[#E0D8CE] p-6 rounded-xs">
-          <div className="flex items-center gap-2 mb-3">
-            <MapPin size={16} className="text-[#C9A96E]" />
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#9B8B7E]">City Breakdown</span>
-          </div>
-          {loading ? (
-            <p className="text-xs text-[#9B8B7E]">Loading...</p>
-          ) : stats?.cityBreakdown && Object.keys(stats.cityBreakdown).length > 0 ? (
-            <div className="space-y-2">
-              {Object.entries(stats.cityBreakdown).map(([city, count]) => (
-                <div key={city} className="flex items-center justify-between text-sm">
-                  <span className="text-[#6B5B4E] font-medium">{city}</span>
-                  <span className="text-xs font-semibold bg-[#1C1814] text-[#C9A96E] px-2 py-0.5 rounded-xs">
-                    {count}
-                  </span>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="text-xs text-[#9B8B7E]">No appointments yet</p>
-          )}
-        </div>
-      </div>
-
-      {/* Appointment Metrics Grid */}
-      <div>
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-[#9B8B7E] mb-4">
-          Appointment Overview
-        </h2>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-          {appointmentStatCards.map((card, idx) => (
-            <Link
-              key={idx}
-              to={card.link}
-              className={`bg-white border border-[#E0D8CE] border-l-4 ${card.color} p-5 rounded-xs hover:shadow-sm transition-all block`}
-            >
-              <div className="flex justify-between items-start mb-3">
-                <span className="text-xs font-semibold uppercase tracking-wider text-[#9B8B7E] leading-tight">
-                  {card.title}
-                </span>
-                {card.icon}
-              </div>
-              <div className="text-2xl font-semibold text-[#1C1814]" style={{ fontFamily: "var(--font-display)" }}>
-                {loading ? "..." : card.value}
-              </div>
-              <p className="text-[0.7rem] text-[#9B8B7E] mt-1">{card.sub}</p>
-            </Link>
-          ))}
-        </div>
-      </div>
-
-      {/* Recent Appointments */}
-      <div className="bg-white border border-[#E0D8CE] rounded-xs shadow-xs">
-        <div className="p-6 border-b border-[#E0D8CE] flex justify-between items-center">
-          <div>
-            <h2 className="text-lg font-semibold text-[#1C1814]" style={{ fontFamily: "var(--font-display)" }}>
-              Recent Appointment Requests
-            </h2>
-            <p className="text-xs text-[#9B8B7E]">Clients seeking private home viewings</p>
-          </div>
-          <Link
-            to="/admin/appointments"
-            className="text-xs font-semibold text-[#C9A96E] hover:text-[#1C1814] flex items-center gap-1 uppercase tracking-wider transition-colors"
-          >
-            View All <ArrowRight size={14} />
-          </Link>
-        </div>
-
-        <div className="overflow-x-auto">
-          {loading ? (
-            <div className="p-8 text-center text-xs text-[#9B8B7E]">Loading appointments...</div>
-          ) : recentAppointments.length === 0 ? (
-            <div className="p-12 text-center text-[#9B8B7E]">
-              <Sparkles size={28} className="mx-auto text-[#C9A96E] mb-2" />
-              <p className="text-sm">No appointment requests yet.</p>
-              <p className="text-xs text-[#9B8B7E] mt-1">Client bookings made via the website or WhatsApp will appear here.</p>
-            </div>
-          ) : (
-            <table className="w-full text-left text-xs">
-              <thead className="bg-[#FAF8F5] border-b border-[#E0D8CE] uppercase tracking-wider text-[#9B8B7E]">
-                <tr>
-                  <th className="py-3.5 px-6 font-semibold">Customer</th>
-                  <th className="py-3.5 px-6 font-semibold">City</th>
-                  <th className="py-3.5 px-6 font-semibold">Date & Time</th>
-                  <th className="py-3.5 px-6 font-semibold">Collection</th>
-                  <th className="py-3.5 px-6 font-semibold">Status</th>
-                  <th className="py-3.5 px-6 font-semibold text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E0D8CE]">
-                {recentAppointments.map((apt) => (
-                  <tr key={apt.id} className="hover:bg-[#FAF8F5]/80 transition-colors">
-                    <td className="py-4 px-6 font-medium text-[#1C1814]">
-                      <div>{apt.customerName}</div>
-                      <div className="text-[0.7rem] text-[#9B8B7E]">{apt.phone}</div>
-                    </td>
-                    <td className="py-4 px-6 text-[#6B5B4E]">{apt.city}</td>
-                    <td className="py-4 px-6 text-[#6B5B4E]">
-                      <div>{apt.preferredDate}</div>
-                      <div className="text-[0.7rem] text-[#9B8B7E]">{apt.preferredTime}</div>
-                    </td>
-                    <td className="py-4 px-6 text-[#6B5B4E]">
-                      <div>{apt.collection}</div>
-                      {apt.interestedPiece && (
-                        <div className="text-[0.7rem] text-[#C9A96E] italic">{apt.interestedPiece}</div>
-                      )}
-                    </td>
-                    <td className="py-4 px-6">
-                      <span
-                        className={`inline-block px-2.5 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wider rounded-xs ${
-                          apt.status === "confirmed"
-                            ? "bg-emerald-100 text-emerald-800"
-                            : apt.status === "pending"
-                            ? "bg-amber-100 text-amber-800"
-                            : apt.status === "contacted"
-                            ? "bg-blue-100 text-blue-800"
-                            : apt.status === "completed"
-                            ? "bg-purple-100 text-purple-800"
-                            : "bg-gray-100 text-gray-800"
-                        }`}
-                      >
-                        {apt.status}
+      {state === "failed" ? (
+        <LoadError what="The dashboard" retry={refresh} />
+      ) : (
+        <div aria-busy={state === "loading"} className="grid gap-10">
+          <section aria-labelledby="needs-you">
+            <h2 id="needs-you" className="font-display text-xl mb-3">Needs you</h2>
+            {!stats ? (
+              <div className="skeleton h-24" />
+            ) : attention.length === 0 ? (
+              <p className="panel p-6 text-sm text-text-secondary">Nothing is waiting. New appointment requests appear here.</p>
+            ) : (
+              <ul className="panel divide-y divide-border">
+                {attention.map((x) => (
+                  <li key={x.many}>
+                    <Link to={x.to} className="grid grid-cols-[3.5rem_1fr_auto] items-center gap-2 px-4 py-4 hover:bg-ivory">
+                      <span className="font-display text-3xl text-gold-text tabular-nums lining-nums">{x.n}</span>
+                      <span>
+                        <span className="block font-semibold">{x.n === 1 ? x.one : x.many}</span>
+                        <span className="block text-sm text-text-secondary">{x.help}</span>
                       </span>
-                    </td>
-                    <td className="py-4 px-6 text-right">
-                      <Link to="/admin/appointments" className="text-[#C9A96E] hover:text-[#1C1814] font-medium">
-                        Manage
-                      </Link>
-                    </td>
-                  </tr>
+                      <ArrowRight size={18} aria-hidden className="text-text-muted" />
+                    </Link>
+                  </li>
                 ))}
-              </tbody>
-            </table>
-          )}
+              </ul>
+            )}
+          </section>
+
+          <div className="grid gap-10 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <section aria-labelledby="latest">
+              <div className="flex items-baseline justify-between gap-4 mb-3">
+                <h2 id="latest" className="font-display text-xl">Latest requests</h2>
+                <Link to={all} className="text-sm underline underline-offset-4">All appointments</Link>
+              </div>
+              {!recent ? (
+                <div className="skeleton h-64" />
+              ) : recent.length === 0 ? (
+                <p className="panel p-6 text-sm text-text-secondary">No requests yet. Bookings made on the website appear here.</p>
+              ) : (
+                <ul className="panel divide-y divide-border">
+                  {recent.map((a) => (
+                    <li key={a.id}>
+                      <Link to={`${all}?open=${a.id}`} className="flex flex-wrap items-baseline gap-x-5 gap-y-1 px-4 py-3.5 hover:bg-ivory">
+                        <span className="flex-[1_1_11rem] min-w-0">
+                          <span className="block font-semibold truncate">{a.customerName}</span>
+                          <span className="block text-sm text-text-secondary truncate">{a.interestedPiece || a.collection}</span>
+                        </span>
+                        <span className="flex-[1_1_9rem] text-sm">
+                          <span className="block">{longDate(a.preferredDate)}</span>
+                          <span className="block text-text-secondary">{a.city}</span>
+                        </span>
+                        <span className={`status text-sm ${statusOf(a.status).tone}`}>{statusOf(a.status).label}</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <div className="grid gap-10 content-start">
+              <section aria-labelledby="numbers">
+                <h2 id="numbers" className="font-display text-xl mb-3">In numbers</h2>
+                <dl className="panel divide-y divide-border text-sm">
+                  {(
+                    [
+                      ["Pieces in the catalogue", stats?.totalProducts, "/admin/products"],
+                      ["Featured on the homepage", stats?.featuredProducts, "/admin/products"],
+                      ["Contacted", stats?.contactedAppointments, `${all}?status=contacted`],
+                      ["Confirmed", stats?.confirmedAppointments, `${all}?status=confirmed`],
+                      ["Completed", stats?.completedAppointments, `${all}?status=completed`],
+                      ["Cancelled", stats?.cancelledAppointments, `${all}?status=cancelled`],
+                      ["All appointments", stats?.totalAppointments, all],
+                    ] as const
+                  ).map(([label, n, to]) => (
+                    <div key={label} className="flex items-baseline justify-between gap-4 px-4 py-2.5">
+                      <dt><Link to={to} className="hover:underline underline-offset-4">{label}</Link></dt>
+                      <dd className="font-semibold tabular-nums">{figure(n)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+              <section aria-labelledby="cities">
+                <h2 id="cities" className="font-display text-xl mb-3">Requests by city</h2>
+                {cities.length === 0 ? (
+                  <p className="panel p-6 text-sm text-text-secondary">No requests yet.</p>
+                ) : (
+                  <dl className="panel p-4 grid gap-3 text-sm">
+                    {cities.map(([city, n]) => (
+                      <div key={city} className="grid grid-cols-[6.5rem_1fr_2rem] items-center gap-3">
+                        <dt>{city}</dt>
+                        <dd aria-hidden className="h-2 bg-cream"><div className="h-full bg-gold-dark" style={{ width: `${(n / most) * 100}%` }} /></dd>
+                        <dd className="text-right font-semibold tabular-nums">{n}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                )}
+              </section>
+            </div>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

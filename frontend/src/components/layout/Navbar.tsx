@@ -58,7 +58,7 @@ export default function Navbar() {
                   <source srcSet="/images/logo-circle.webp" type="image/webp" />
                   <img
                     src="/images/logo-circle.png"
-                    alt="KhilatKari"
+                    alt=""
                     className="w-full h-full object-cover object-center transition-transform duration-300 group-hover:scale-105"
                     width="192"
                     height="192"
@@ -75,13 +75,13 @@ export default function Navbar() {
                     KhilatKari
                   </span>
                   <span
-                    className="font-urdu text-[0.68rem] min-[360px]:text-[0.75rem] sm:text-xs text-[#C9A96E] leading-normal select-none shrink-0 inline-block"
+                    className="font-urdu text-[0.75rem] min-[360px]:text-[0.75rem] sm:text-xs text-gold-text leading-normal select-none shrink-0 inline-block"
                     title="خلعت کاری"
                   >
                     خلعت کاری
                   </span>
                 </div>
-                <span className="text-[0.5rem] min-[360px]:text-[0.54rem] sm:text-[0.58rem] tracking-[0.16em] sm:tracking-[0.18em] uppercase text-[#C9A96E] hidden min-[360px]:block font-medium truncate">
+                <span className="text-[0.75rem] min-[360px]:text-[0.75rem] sm:text-[0.75rem] tracking-[0.16em] sm:tracking-[0.18em] uppercase text-gold-text hidden min-[360px]:block font-medium truncate">
                   Heritage in Every Stitch
                 </span>
               </div>
@@ -97,10 +97,10 @@ export default function Navbar() {
                   onFocus={() => prefetchRoute(link.href)}
                   onTouchStart={() => prefetchRoute(link.href)}
                   className={({ isActive }) =>
-                    `text-xs font-medium tracking-[0.1em] uppercase transition-colors duration-200 ${
+                    `relative py-2 text-[0.9375rem] font-medium transition-colors duration-200 after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-gold-dark after:transition-transform after:duration-200 ${
                       isActive
-                        ? "text-[#C9A96E]"
-                        : "text-[#6B5B4E] hover:text-[#1C1814]"
+                        ? "text-text-primary after:scale-x-100"
+                        : "text-text-secondary hover:text-text-primary after:scale-x-0 hover:after:scale-x-100"
                     }`
                   }
                 >
@@ -128,7 +128,7 @@ export default function Navbar() {
                 onMouseEnter={() => prefetchRoute("/appointments")}
                 onFocus={() => prefetchRoute("/appointments")}
                 onTouchStart={() => prefetchRoute("/appointments")}
-                className="hidden xl:inline-flex items-center justify-center h-9 px-5 text-xs tracking-[0.1em] font-medium uppercase bg-[#1C1814] text-[#FAF8F5] border border-[#1C1814] hover:bg-[#C9A96E] hover:border-[#C9A96E] transition-all rounded-xs shrink-0 whitespace-nowrap shadow-xs"
+                className="hidden xl:inline-flex items-center justify-center h-9 px-5 text-xs tracking-[0.1em] font-medium uppercase bg-[#1C1814] text-[#FAF8F5] border border-[#1C1814] hover:bg-choc transition-colors rounded-xs shrink-0 whitespace-nowrap shadow-xs"
                 aria-label="Book Appointment"
               >
                 Book Appointment
@@ -139,7 +139,7 @@ export default function Navbar() {
                 href={WHATSAPP_URL("Hello! I'd like to enquire about KhilatKari.")}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-center w-10 h-10 text-[#25D366] hover:text-[#1C1814] transition-colors shrink-0"
+                className="flex items-center justify-center w-10 h-10 text-[#128C4B] hover:text-text-primary transition-colors shrink-0"
                 aria-label="WhatsApp Concierge"
               >
                 <MessageCircle size={19} />
@@ -172,7 +172,7 @@ export default function Navbar() {
           aria-label="Mobile navigation menu"
         >
           <div className="flex flex-col gap-1">
-            <p className="text-[0.65rem] tracking-[0.2em] uppercase text-[#9B8B7E] font-medium mb-2">
+            <p className="text-[0.75rem] tracking-[0.2em] uppercase text-text-muted font-medium mb-2">
               Menu
             </p>
             {NAV_LINKS.map((link) => (
@@ -183,13 +183,13 @@ export default function Navbar() {
                 onTouchStart={() => prefetchRoute(link.href)}
                 className={({ isActive }) =>
                   `py-3.5 text-xl border-b border-[#E0D8CE]/70 font-display font-medium transition-colors flex items-center justify-between ${
-                    isActive ? "text-[#C9A96E]" : "text-[#1C1814]"
+                    isActive ? "text-gold-text" : "text-[#1C1814]"
                   }`
                 }
                 style={{ fontFamily: "var(--font-display)" }}
               >
                 <span>{link.label}</span>
-                <span className="text-sm font-sans text-[#C9A96E]">→</span>
+                <span className="text-sm font-sans text-gold-text">→</span>
               </NavLink>
             ))}
 
@@ -226,15 +226,15 @@ export default function Navbar() {
 
           <div className="pt-6 border-t border-[#E0D8CE] text-center space-y-1">
             <div className="flex items-center justify-center gap-2">
-              <span className="text-[0.7rem] tracking-[0.2em] uppercase text-[#C9A96E] font-medium">
+              <span className="text-[0.75rem] tracking-[0.2em] uppercase text-gold-text font-medium">
                 KhilatKari
               </span>
-              <span className="font-urdu text-xs text-[#C9A96E]">خلعت کاری</span>
+              <span className="font-urdu text-xs text-gold-text">خلعت کاری</span>
             </div>
-            <p className="text-[0.65rem] tracking-[0.15em] uppercase text-[#9B8B7E]">
+            <p className="text-[0.75rem] tracking-[0.15em] uppercase text-text-muted">
               Heritage in Every Stitch
             </p>
-            <p className="text-[0.72rem] text-[#9B8B7E]">
+            <p className="text-[0.75rem] text-text-muted">
               Private Consultations across Lahore, Islamabad, Rawalpindi &amp; Peshawar
             </p>
           </div>

@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import worker from "../src/index";
-import { hashProof, verifyProof } from "../src/security";
-import { BAD_PROOF, ORIGIN, PROOF, body, booking, call, env, login, reset } from "./helpers";
+import { hashPassword, verifyPassword } from "../src/password";
+import { ipNetwork } from "../src/security";
+import { PASSWORD, body, booking, call, env, login, reset } from "./helpers";
 
 beforeEach(reset);
 afterEach(() => vi.restoreAllMocks());
@@ -13,7 +14,8 @@ const ADMIN_ROUTES: [string, string][] = [
   ["POST", "/api/admin/categories/reassign"], ["GET", "/api/admin/appointments"], ["GET", "/api/admin/appointments/x"],
   ["PUT", "/api/admin/appointments/x"], ["PATCH", "/api/admin/appointments/x/status"], ["GET", "/api/admin/homepage"],
   ["PUT", "/api/admin/homepage"], ["POST", "/api/admin/homepage/reset"], ["POST", "/api/admin/upload"],
-  ["POST", "/api/admin/auth/logout"],
+  ["POST", "/api/admin/auth/logout"], ["POST", "/api/admin/auth/password"], ["POST", "/api/admin/upload/variant"],
+  ["GET", "/api/admin/media"], ["POST", "/api/admin/media/x/trash"], ["POST", "/api/admin/media/x/restore"], ["DELETE", "/api/admin/media/x"],
 ];
 
 describe("authorization", () => {
@@ -40,7 +42,7 @@ describe("authorization", () => {
 
 describe("sessions", () => {
   it("sets a hardened cookie, never exposes the token and stores only its hash", async () => {
-    const r = await call("/api/admin/auth/login", { method: "POST", json: { username: "owner", proof: PROOF } });
+    const r = await call("/api/admin/auth/login", { method: "POST", json: { username: "owner", password: PASSWORD } });
     const cookie = r.headers.get("set-cookie")!;
     expect(cookie).toMatch(/HttpOnly/);
     expect(cookie).toMatch(/SameSite=Strict/);
@@ -54,9 +56,9 @@ describe("sessions", () => {
 
   it("adds Secure and HSTS over https", async () => {
     const r = await worker.fetch(new Request("https://shop.test/api/admin/auth/login", {
-      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ username: "owner", proof: PROOF }),
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ username: "owner", password: PASSWORD }),
     }), env);
-    expect(r.headers.get("set-cookie")).toMatch(/Secure/);
+    expect(r.headers.get("set-cookie")).toMatch(/^__Host-kk_session=.*Secure/);
     expect(r.headers.get("strict-transport-security")).toContain("max-age");
   });
 
@@ -76,15 +78,17 @@ describe("sessions", () => {
 });
 
 describe("login", () => {
+  const attemptWith = (password: string) => call("/api/admin/auth/login", { method: "POST", json: { username: "owner", password } });
+
   it("answers identically for a wrong password and an unknown user", async () => {
-    const a = await call("/api/admin/auth/login", { method: "POST", json: { username: "owner", proof: BAD_PROOF } });
-    const b = await call("/api/admin/auth/login", { method: "POST", json: { username: "nobody", proof: BAD_PROOF } });
+    const a = await call("/api/admin/auth/login", { method: "POST", json: { username: "owner", password: "wrong password" } });
+    const b = await call("/api/admin/auth/login", { method: "POST", json: { username: "nobody", password: "wrong password" } });
     expect([a.status, b.status]).toEqual([401, 401]);
     expect(await a.text()).toBe(await b.text());
   });
 
   it("limits attempts per IP and recovers after the window", async () => {
-    const attempt = (ip: string) => call("/api/admin/auth/login", { method: "POST", ip, json: { username: "owner", proof: BAD_PROOF } });
+    const attempt = (ip: string) => call("/api/admin/auth/login", { method: "POST", ip, json: { username: "owner", password: "wrong password" } });
     for (let i = 0; i < 5; i++) expect((await attempt("203.0.113.1")).status).toBe(401);
     const blocked = await attempt("203.0.113.1");
     expect(blocked.status).toBe(429);
@@ -94,43 +98,98 @@ describe("login", () => {
     expect((await attempt("203.0.113.1")).status).toBe(401);
   });
 
-  it("never stores a value that can be replayed as a login", async () => {
+  it("stores a salted scrypt hash that is useless as a password", async () => {
     const stored = (await env.DB.prepare("SELECT password_hash h FROM admins").first<{ h: string }>())!.h;
-    expect(stored).not.toContain(PROOF);
-    const r = await call("/api/admin/auth/login", { method: "POST", json: { username: "owner", proof: stored.slice(3) } });
-    expect(r.status).toBe(401);
+    expect(stored).toMatch(/^\$scrypt\$ln=15,r=8,p=3\$/);
+    expect(stored).not.toContain(PASSWORD);
+    expect(hashPassword(PASSWORD)).not.toBe(stored); // a new salt every time
+    expect((await attemptWith(stored)).status).toBe(401);
   });
 
-  it("depends on the pepper, fails closed without it and rejects malformed hashes", async () => {
-    const h = await hashProof(env, PROOF);
-    expect(await verifyProof(env, PROOF, h)).toBe(true);
-    expect(await verifyProof(env, BAD_PROOF, h)).toBe(false);
-    expect(await verifyProof({ ...env, AUTH_PEPPER: "another-pepper-0123456789abcdef-000" }, PROOF, h)).toBe(false);
-    await expect(verifyProof({ ...env, AUTH_PEPPER: undefined }, PROOF, h)).rejects.toThrow(/AUTH_PEPPER/);
-    for (const bad of ["", "plain", "v1$", "v1$***", "$2b$12$abcdefghijklmnopqrstuv"]) expect(await verifyProof(env, PROOF, bad)).toBe(false);
+  it("matches the published scrypt test vector (RFC 7914, section 12)", async () => {
+    const { scryptSync } = await import("node:crypto");
+    expect(scryptSync("password", "NaCl", 64, { N: 1024, r: 8, p: 16 }).toString("hex")).toMatch(/^fdbabe1c9d3472007856e7190d01e9fe7c6ad7cbc8237830e77376634b3731622eaf30d92e22a3886ff109279d9830dac727afb94a83ee6d8360cbdfa2cc0640$/);
   });
 
-  it("rejects a plain password or a malformed proof", async () => {
-    for (const json of [{ username: "owner", password: "x" }, { username: "owner", proof: "short" }]) {
-      expect((await call("/api/admin/auth/login", { method: "POST", json })).status).toBe(422);
+  it("rejects old, malformed and out-of-range hashes", () => {
+    const good = hashPassword("pw");
+    expect(verifyPassword("pw", good)).toBe(true);
+    expect(verifyPassword("PW", good)).toBe(false);
+    for (const bad of [null, "", "plain", "v1$AAAA", "$2b$12$abcdefghijklmnopqrstuv", good.replace("ln=15", "ln=30"), good.replace("ln=15", "ln=01"), good + "x"]) {
+      expect(verifyPassword("pw", bad)).toBe(false);
     }
+  });
+
+  it("changes the password, signs out other sessions and keeps this browser signed in", async () => {
+    const other = await login();
+    const s = await login();
+    const change = (json: unknown) => call("/api/admin/auth/password", { method: "POST", session: s, json });
+    expect((await change({ currentPassword: "wrong", newPassword: "a brand new password" })).status).toBe(400);
+    expect((await change({ currentPassword: PASSWORD, newPassword: "short" })).status).toBe(422);
+    const r = await change({ currentPassword: PASSWORD, newPassword: "a brand new password" });
+    expect(r.status).toBe(200);
+    const fresh = { cookie: r.headers.get("set-cookie")!.split(";")[0], csrf: (await body(r)).data.csrfToken };
+    expect((await call("/api/admin/stats", { session: fresh })).status).toBe(200);
+    for (const old of [other, s]) expect((await call("/api/admin/stats", { session: old })).status).toBe(401);
+    expect((await attemptWith(PASSWORD)).status).toBe(401);
+    expect((await attemptWith("a brand new password")).status).toBe(200);
+  });
+
+  it("stops writing to the database once an address is blocked, and treats an IPv6 /64 as one visitor", async () => {
+    const from = (ip: string) => call("/api/admin/auth/login", { method: "POST", ip, json: { username: "", password: "" } });
+    for (let i = 0; i < 9; i++) await from(`2001:db8:1:2::${i + 1}`);
+    expect(await env.DB.prepare("SELECT key, count FROM rate_limits").all().then((r) => r.results)).toEqual([{ key: "login:ip:2001:db8:1:2::/64", count: 5 }]);
+    expect((await from("2001:db8:1:2:ffff::1")).status).toBe(429);
+    expect((await from("2001:db8:1:3::1")).status).toBe(422);
+    expect(["::1", "2001:0db8:0001:0002:0:0:0:1", "203.0.113.9"].map(ipNetwork)).toEqual(["0:0:0:0::/64", "2001:db8:1:2::/64", "203.0.113.9"]);
+  });
+
+  it("signing in again ends this browser's previous session", async () => {
+    const first = await login();
+    await call("/api/admin/auth/login", { method: "POST", session: first, json: { username: "owner", password: PASSWORD } });
+    expect((await call("/api/admin/stats", { session: first })).status).toBe(401);
   });
 });
 
-describe("Turnstile (enabled only when a secret is configured; Cloudflare's endpoint is mocked)", () => {
-  const post = (json: unknown) => worker.fetch(new Request(ORIGIN + "/api/appointments", {
+describe("Turnstile (Cloudflare's endpoint is mocked)", () => {
+  const booked = (json: unknown, extra = {}) => worker.fetch(new Request("https://shop.test/api/appointments", {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(json),
-  }), { ...env, TURNSTILE_SECRET: "mock-secret" });
+  }), { ...env, TURNSTILE_SECRET: "mock-secret", TURNSTILE_SITE_KEY: "site-key", ...extra });
+  const token = { ...booking, turnstileToken: "t" };
+  const verdict = (v: unknown) => vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(Response.json(v));
+  const pass = { success: true, action: "booking", hostname: "shop.test" };
 
   it("requires a token, honours the verdict and fails closed", async () => {
-    expect((await post(booking)).status).toBe(400);
-    const f = vi.spyOn(globalThis, "fetch");
-    f.mockResolvedValueOnce(Response.json({ success: false }));
-    expect((await post({ ...booking, turnstileToken: "t" })).status).toBe(400);
-    f.mockResolvedValueOnce(Response.json({ success: true }));
-    expect((await post({ ...booking, turnstileToken: "t" })).status).toBe(201);
+    expect((await booked(booking)).status).toBe(400);
+    verdict({ success: false });
+    expect((await booked(token)).status).toBe(400);
+    verdict(pass);
+    expect((await booked(token)).status).toBe(201);
     await env.DB.prepare("DELETE FROM rate_limits").run();
-    f.mockRejectedValueOnce(new Error("down"));
-    expect((await post({ ...booking, turnstileToken: "t" })).status).toBe(503);
+    vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new Error("down"));
+    expect((await booked(token)).status).toBe(503);
+  });
+
+  it("rejects a token made for another form or another site", async () => {
+    verdict({ ...pass, action: "login" });
+    expect((await booked(token)).status).toBe(400);
+    verdict({ ...pass, hostname: "evil.test" });
+    expect((await booked(token)).status).toBe(400);
+  });
+
+  it("accepts Cloudflare's test keys in development and refuses them in production", async () => {
+    const test = { success: true, action: "", hostname: "example.com", metadata: { result_with_testing_key: true } };
+    verdict(test);
+    expect((await booked(token)).status).toBe(201);
+    verdict(test);
+    expect((await booked(token, { ENVIRONMENT: "production" })).status).toBe(400);
+  });
+
+  it("publishes the site key only, and nothing when switched off", async () => {
+    const config = async (e: any) => (await worker.fetch(new Request("https://shop.test/api/config"), e)).text();
+    const on = await config({ ...env, TURNSTILE_SECRET: "mock-secret", TURNSTILE_SITE_KEY: "site-key" });
+    expect(on).toContain("site-key");
+    expect(on).not.toContain("mock-secret");
+    expect(JSON.parse(await config(env)).data.turnstileSiteKey).toBeNull();
   });
 });

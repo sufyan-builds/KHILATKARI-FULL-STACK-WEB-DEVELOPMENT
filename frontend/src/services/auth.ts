@@ -1,11 +1,11 @@
 import axios from "axios";
 import api, { setCsrfToken } from "./api";
 import type { ApiResponse, AdminStats } from "../types";
-import { loginProof } from "../utils/loginProof";
 
 export interface LoginCredentials {
   username: string;
   password: string;
+  turnstileToken?: string;
 }
 
 export interface SessionInfo {
@@ -32,7 +32,8 @@ export const authService = {
   async login(credentials: LoginCredentials): Promise<ApiResponse<SessionInfo>> {
     const res = await api.post<ApiResponse<SessionInfo>>("/admin/auth/login", {
       username: credentials.username.trim(),
-      proof: await loginProof(credentials.username, credentials.password),
+      password: credentials.password,
+      turnstileToken: credentials.turnstileToken,
     });
     if (res.data.success && res.data.data) remember(res.data.data);
     return res.data;
@@ -63,6 +64,12 @@ export const authService = {
       if (!(axios.isAxiosError(err) && err.response?.status === 401)) throw err;
     }
     remember(null);
+  },
+
+  /** The server ends every other session and gives this browser a new one. */
+  async changePassword(currentPassword: string, newPassword: string): Promise<void> {
+    const res = await api.post<ApiResponse<SessionInfo>>("/admin/auth/password", { currentPassword, newPassword });
+    if (res.data.data) remember(res.data.data);
   },
 
   isAuthenticated(): boolean {

@@ -2,11 +2,13 @@ import { useState, useEffect } from "react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
 import { Lock, User, ArrowRight, AlertCircle, WifiOff, ShieldX, ServerCrash } from "lucide-react";
 import { authService } from "../../services/auth";
+import { useTurnstile } from "../../components/ui/useTurnstile";
 import axios from "axios";
 
 export default function AdminLoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
+  const check = useTurnstile("login");
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -34,7 +36,7 @@ export default function AdminLoginPage() {
     setLoading(true);
 
     try {
-      const res = await authService.login({ username, password });
+      const res = await authService.login({ username, password, turnstileToken: check.token });
       if (res.success) {
         const from = (location.state as any)?.from?.pathname || "/admin";
         navigate(from, { replace: true });
@@ -44,6 +46,7 @@ export default function AdminLoginPage() {
         setError(res.message || "Invalid credentials. Please verify username and password.");
       }
     } catch (err) {
+      check.reset(); // a token works only once
       if (axios.isAxiosError(err)) {
         const status = err.response?.status;
         const serverMsg = err.response?.data?.message;
@@ -118,10 +121,10 @@ export default function AdminLoginPage() {
               خلعت کاری
             </span>
           </div>
-          <p className="text-[0.62rem] tracking-[0.2em] uppercase text-[#C9A96E] mt-1 font-medium">
+          <p className="text-[0.75rem] tracking-[0.2em] uppercase text-[#C9A96E] mt-1 font-medium">
             Heritage in Every Stitch
           </p>
-          <p className="text-[0.6rem] tracking-[0.2em] uppercase text-[#9B8B7E] mt-0.5 font-medium">
+          <p className="text-[0.75rem] tracking-[0.2em] uppercase text-text-muted mt-0.5 font-medium">
             Management Portal
           </p>
         </div>
@@ -201,9 +204,11 @@ export default function AdminLoginPage() {
             </div>
           </div>
 
+          {check.widget}
+
           <button
             type="submit"
-            disabled={loading}
+            disabled={loading || check.waiting}
             className="btn-primary w-full py-3.5 text-center flex items-center justify-center gap-2 mt-6 cursor-pointer"
           >
             {loading ? (
@@ -220,7 +225,7 @@ export default function AdminLoginPage() {
         <div className="mt-8 pt-6 border-t border-[#E0D8CE] text-center">
           <Link
             to="/"
-            className="text-xs text-[#9B8B7E] hover:text-[#1C1814] transition-colors tracking-wide"
+            className="text-xs text-text-muted hover:text-[#1C1814] transition-colors tracking-wide"
           >
             ← Return to KhilatKari Storefront
           </Link>

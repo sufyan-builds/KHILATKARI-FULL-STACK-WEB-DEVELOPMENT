@@ -7,9 +7,10 @@ export default defineConfig(async () => {
     plugins: [
       cloudflareTest({
         wrangler: { configPath: "./wrangler.jsonc" },
-        miniflare: { bindings: { TEST_MIGRATIONS: migrations, AUTH_PEPPER: "test-only-pepper-0123456789abcdef-xyz" } },
+        miniflare: { bindings: { TEST_MIGRATIONS: migrations, TURNSTILE_SECRET: "", TURNSTILE_SITE_KEY: "" } },
       }),
     ],
-    test: { setupFiles: ["./test/apply-migrations.ts"] },
+    test: {
+    include: ["test/**/*.test.ts"], setupFiles: ["./test/apply-migrations.ts"] },
   };
 });

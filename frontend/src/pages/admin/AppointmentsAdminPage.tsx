@@ -1,406 +1,247 @@
-import React, { useEffect, useState } from "react";
-import {
-  Calendar,
-  Phone,
-  MessageCircle,
-  MapPin,
-  Search,
-  ChevronDown,
-  ChevronUp,
-  Tag,
-  FileText,
-} from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { ChevronDown, MessageCircle, Search } from "lucide-react";
+import PageHead, { LoadError } from "../../components/admin/PageHead";
+import { STATUS, statusOf } from "../../components/admin/appointmentStatus";
+import { notify } from "../../components/admin/feedback";
+import { apiErrorMessage } from "../../services/api";
 import { appointmentsService } from "../../services/appointments";
 import type { Appointment, AppointmentStatus } from "../../types";
 import { CITIES } from "../../data/constants";
+import { longDate } from "../../utils/pakistanDate";
 
-const STATUS_STYLES: Record<string, string> = {
-  confirmed: "bg-emerald-50 border-emerald-300 text-emerald-800",
-  pending: "bg-amber-50 border-amber-300 text-amber-800",
-  contacted: "bg-blue-50 border-blue-300 text-blue-800",
-  completed: "bg-purple-50 border-purple-300 text-purple-800",
-  rescheduled: "bg-teal-50 border-teal-300 text-teal-800",
-  cancelled: "bg-gray-100 border-gray-300 text-gray-700",
-};
+const PAGE_SIZE = 100; // the most the API returns at once
 
-const STATUS_BADGE: Record<string, string> = {
-  confirmed: "bg-emerald-100 text-emerald-800",
-  pending: "bg-amber-100 text-amber-800",
-  contacted: "bg-blue-100 text-blue-800",
-  completed: "bg-purple-100 text-purple-800",
-  rescheduled: "bg-teal-100 text-teal-800",
-  cancelled: "bg-gray-100 text-gray-800",
-};
+function whatsAppNumber(raw: string): string {
+  let digits = raw.replace(/[^0-9]/g, "");
+  if (digits.startsWith("00")) digits = digits.slice(2);
+  if (/^03\d{9}$/.test(digits)) return `92${digits.slice(1)}`;
+  if (/^3\d{9}$/.test(digits)) return `92${digits}`;
+  return digits;
+}
+
+function whatsAppUrl(a: Appointment): string {
+  const piece = a.interestedPiece ? ` regarding the piece "${a.interestedPiece}"` : "";
+  const msg = `Hello ${a.customerName}! This is KhilatKari${piece}. We are reaching out about your private appointment request for ${a.preferredDate} in ${a.city}. Please let us know your availability to confirm the appointment.`;
+  return `https://wa.me/${whatsAppNumber(a.phone)}?text=${encodeURIComponent(msg)}`;
+}
+
+function Notes({ appointment, onSaved }: { appointment: Appointment; onSaved: (a: Appointment) => void }) {
+  const [text, setText] = useState(appointment.adminNotes || "");
+  const [saving, setSaving] = useState(false);
+  const changed = text.trim() !== (appointment.adminNotes || "");
+
+  const save = async () => {
+    if (!changed || saving) return;
+    setSaving(true);
+    try {
+      const res = await appointmentsService.adminUpdateStatus(appointment.id, appointment.status, text);
+      if (res.data) {
+        onSaved(res.data);
+        setText(res.data.adminNotes || "");
+      }
+      notify.ok("Notes saved");
+    } catch (err) {
+      notify.error(apiErrorMessage(err, "The notes were not saved. They are still in the box, so you can try again."));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const id = `notes-${appointment.id}`;
+  return (
+    <div>
+      <label htmlFor={id} className="form-label">Private notes</label>
+      <textarea
+        id={id}
+        rows={4}
+        maxLength={1000}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        onBlur={save}
+        placeholder="e.g. Bring 3 ivory lehengas, client prefers sizes S-M"
+        className="form-input"
+      />
+      <div className="flex items-center justify-between gap-3 mt-2">
+        <p className="text-xs text-text-secondary">{saving ? "Saving..." : changed ? "Not saved yet" : "Only visible here, never to the customer"}</p>
+        <button type="button" className="btn-quiet" disabled={!changed || saving} onClick={save}>Save notes</button>
+      </div>
+    </div>
+  );
+}
 
 export default function AppointmentsAdminPage() {
-  const [appointments, setAppointments] = useState<Appointment[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [cityFilter, setCityFilter] = useState("all");
-  const [dateFilter, setDateFilter] = useState("");
-  const [searchTerm, setSearchTerm] = useState("");
-  const [updatingId, setUpdatingId] = useState<string | null>(null);
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  // Filters live in the address, so dashboard links open the right list and Back works
+  const [params, setParams] = useSearchParams();
+  const status = params.get("status") || "";
+  const city = params.get("city") || "";
+  const date = params.get("date") || "";
+  const [search, setSearch] = useState("");
+  const [items, setItems] = useState<Appointment[]>([]);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [state, setState] = useState<"loading" | "more" | "ready" | "failed">("loading");
+  const [updatingId, setUpdatingId] = useState("");
+  const [openId, setOpenId] = useState(params.get("open") || "");
+  const request = useRef(0);
 
-  const fetchAppointments = () => {
-    setLoading(true);
-    appointmentsService
-      .adminGetAll({
-        status: statusFilter === "all" ? undefined : statusFilter,
-        city: cityFilter === "all" ? undefined : cityFilter,
-        limit: 100,
-      })
-      .then((res) => {
-        if (res.success && res.data) {
-          setAppointments(res.data.appointments);
-        }
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+  const load = useCallback(
+    (nextPage: number) => {
+      const mine = ++request.current; // a slow answer for old filters must not replace a newer one
+      setState(nextPage === 1 ? "loading" : "more");
+      appointmentsService
+        .adminGetAll({ status: status || undefined, city: city || undefined, date: date || undefined, page: nextPage, limit: PAGE_SIZE })
+        .then((res) => {
+          if (mine !== request.current) return;
+          const got = res.data?.appointments ?? [];
+          setItems((old) => (nextPage === 1 ? got : [...old, ...got.filter((g) => !old.some((o) => o.id === g.id))]));
+          setTotal(res.data?.total ?? 0);
+          setPage(nextPage);
+          setState("ready");
+        })
+        .catch(() => mine === request.current && setState("failed"));
+    },
+    [status, city, date]
+  );
+  useEffect(() => load(1), [load]);
+
+  const setFilter = (key: string, value: string) => {
+    const next = new URLSearchParams(params);
+    next.delete("open");
+    if (value) next.set(key, value);
+    else next.delete(key);
+    setParams(next, { replace: true });
   };
 
-  useEffect(() => {
-    fetchAppointments();
-  }, [statusFilter, cityFilter]);
+  const replace = (a: Appointment) => setItems((old) => old.map((x) => (x.id === a.id ? a : x)));
 
-  const handleStatusChange = async (id: string, newStatus: AppointmentStatus) => {
-    setUpdatingId(id);
+  const changeStatus = async (a: Appointment, next: AppointmentStatus) => {
+    setUpdatingId(a.id);
     try {
-      const res = await appointmentsService.adminUpdateStatus(id, newStatus);
-      if (res.success && res.data) {
-        setAppointments((prev) =>
-          prev.map((a) => (a.id === id ? { ...a, status: newStatus } : a))
-        );
-      } else {
-        alert("Failed to update status");
-      }
-    } catch {
-      alert("Error updating appointment status");
+      const res = await appointmentsService.adminUpdateStatus(a.id, next);
+      if (res.data) replace(res.data);
+      notify.ok(`${a.customerName} is now marked ${statusOf(next).label.toLowerCase()}`);
+    } catch (err) {
+      notify.error(apiErrorMessage(err, "The status was not changed. Please try again."));
     } finally {
-      setUpdatingId(null);
+      setUpdatingId("");
     }
   };
 
-  const handleSaveNotes = async (id: string, notes: string) => {
-    try {
-      const current = appointments.find((a) => a.id === id);
-      if (!current) return;
-      await appointmentsService.adminUpdateStatus(id, current.status, notes);
-      setAppointments((prev) =>
-        prev.map((a) => (a.id === id ? { ...a, adminNotes: notes } : a))
-      );
-    } catch {
-      alert("Error saving notes");
-    }
-  };
-
-  const normalizeWhatsAppPhone = (rawPhone: string): string => {
-    let digits = rawPhone.replace(/[^0-9]/g, "");
-    if (digits.startsWith("00")) {
-      digits = digits.slice(2);
-    }
-    if (/^03\d{9}$/.test(digits)) {
-      return `92${digits.slice(1)}`;
-    }
-    if (/^3\d{9}$/.test(digits)) {
-      return `92${digits}`;
-    }
-    return digits;
-  };
-
-  const buildWhatsAppUrl = (apt: Appointment) => {
-    const phone = normalizeWhatsAppPhone(apt.phone);
-    const pieceText = apt.interestedPiece ? ` regarding the piece "${apt.interestedPiece}"` : "";
-    const msg = `Hello ${apt.customerName}! This is KhilatKari${pieceText}. We are reaching out about your private appointment request for ${apt.preferredDate} in ${apt.city}. Please let us know your availability to confirm the appointment.`;
-    return `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;
-  };
-
-  const filtered = appointments.filter((a) => {
-    const matchesSearch =
-      a.customerName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      a.phone.includes(searchTerm) ||
-      a.collection.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (a.interestedPiece || "").toLowerCase().includes(searchTerm.toLowerCase());
-    const matchesDate = !dateFilter || a.preferredDate === dateFilter;
-    return matchesSearch && matchesDate;
-  });
+  const q = search.trim().toLowerCase();
+  const shown = items.filter((a) =>
+    [a.customerName, a.phone, a.email, a.collection, a.interestedPiece].some((v) => (v || "").toLowerCase().includes(q))
+  );
+  const filtered = !!(status || city || date || q);
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
-      {/* Top Header */}
-      <div>
-        <span className="text-[0.65rem] tracking-[0.2em] uppercase text-[#C9A96E] font-medium block mb-1">
-          Client Consultations
-        </span>
-        <h1 className="text-2xl font-semibold text-[#1C1814]" style={{ fontFamily: "var(--font-display)" }}>
-          Private Appointments
-        </h1>
-        <p className="text-xs text-[#9B8B7E] mt-0.5">
-          Manage private viewing bookings, update status, add concierge notes, and contact customers on WhatsApp.
-        </p>
+    <div className="max-w-7xl mx-auto">
+      <PageHead title="Appointments" note="Requests for private viewings. Message the customer, set the status and keep notes for your team." />
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr_1fr_1fr] mb-5">
+        <div className="relative">
+          <Search size={17} aria-hidden className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted" />
+          <input type="search" aria-label="Search by customer, phone or piece" placeholder="Search customer, phone or piece" value={search} onChange={(e) => setSearch(e.target.value)} className="form-input pl-11" />
+        </div>
+        <select aria-label="Status" value={status} onChange={(e) => setFilter("status", e.target.value)} className="form-input form-select">
+          <option value="">All statuses</option>
+          {STATUS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+        </select>
+        <select aria-label="City" value={city} onChange={(e) => setFilter("city", e.target.value)} className="form-input form-select">
+          <option value="">All cities</option>
+          {CITIES.map((c) => <option key={c} value={c}>{c}</option>)}
+        </select>
+        <input type="date" aria-label="Preferred date" value={date} onChange={(e) => setFilter("date", e.target.value)} className="form-input" />
       </div>
 
-      {/* Filter Row */}
-      <div className="bg-white border border-[#E0D8CE] p-4 rounded-xs grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        {/* Search */}
-        <div className="relative">
-          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9B8B7E]" />
-          <input
-            type="text"
-            placeholder="Search customer, piece, phone..."
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            className="form-input pl-10 text-xs"
-          />
+      {state === "failed" ? (
+        <LoadError what="Appointments" retry={() => load(1)} />
+      ) : state === "loading" ? (
+        <div className="grid gap-2" aria-busy="true" aria-label="Loading appointments">
+          {Array.from({ length: 5 }, (_, i) => <div key={i} className="skeleton h-20" />)}
         </div>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center justify-between gap-3 mb-3 min-h-9">
+            <p className="text-sm text-text-secondary" role="status">
+              {q ? `${shown.length} found in the ${items.length} loaded` : `${total} ${total === 1 ? "appointment" : "appointments"}`}
+            </p>
+            {filtered && (
+              <button type="button" className="btn-quiet" onClick={() => { setSearch(""); setParams({}, { replace: true }); }}>
+                Clear filters
+              </button>
+            )}
+          </div>
 
-        {/* Status Filter */}
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="form-input text-xs cursor-pointer"
-        >
-          <option value="all">All Statuses</option>
-          <option value="pending">Pending</option>
-          <option value="contacted">Contacted</option>
-          <option value="confirmed">Confirmed</option>
-          <option value="completed">Completed</option>
-          <option value="rescheduled">Rescheduled</option>
-          <option value="cancelled">Cancelled</option>
-        </select>
-
-        {/* City Filter */}
-        <select
-          value={cityFilter}
-          onChange={(e) => setCityFilter(e.target.value)}
-          className="form-input text-xs cursor-pointer"
-        >
-          <option value="all">All Cities</option>
-          {CITIES.map((c) => (
-            <option key={c} value={c}>{c}</option>
-          ))}
-        </select>
-
-        {/* Date Filter */}
-        <div className="relative">
-          <Calendar size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9B8B7E]" />
-          <input
-            type="date"
-            value={dateFilter}
-            onChange={(e) => setDateFilter(e.target.value)}
-            className="form-input pl-10 text-xs cursor-pointer"
-            title="Filter by preferred appointment date"
-          />
-        </div>
-      </div>
-
-      {/* Results Count */}
-      {!loading && (
-        <p className="text-xs text-[#9B8B7E]">
-          Showing <strong className="text-[#1C1814]">{filtered.length}</strong> appointment{filtered.length !== 1 ? "s" : ""}
-          {dateFilter && <span> for date <strong className="text-[#1C1814]">{dateFilter}</strong></span>}
-        </p>
+          {shown.length === 0 ? (
+            <div className="panel p-12 text-center">
+              <p className="font-medium">{filtered ? "No appointments match" : "No appointments yet"}</p>
+              <p className="text-sm text-text-secondary mt-1">{filtered ? "Try other filters." : "Requests made on the website appear here."}</p>
+            </div>
+          ) : (
+            <ul className="panel divide-y divide-border" aria-label="Appointments">
+              {shown.map((a) => {
+                const open = openId === a.id;
+                return (
+                  <li key={a.id} className={open ? "bg-ivory/60" : ""}>
+                    <div className="grid gap-x-5 gap-y-3 items-center p-4 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1.1fr)_minmax(0,1.2fr)_10.5rem_auto]">
+                      <button type="button" className="flex items-start gap-3 text-left cursor-pointer min-w-0" aria-expanded={open} aria-controls={`details-${a.id}`} onClick={() => setOpenId(open ? "" : a.id)}>
+                        <ChevronDown size={18} aria-hidden className={`mt-0.5 shrink-0 text-text-muted transition-transform ${open ? "rotate-180" : ""}`} />
+                        <span className="min-w-0">
+                          <span className="block font-semibold">{a.customerName}</span>
+                          <span className="block text-sm text-text-secondary">{a.phone}</span>
+                        </span>
+                      </button>
+                      <div className="text-sm">
+                        <p>{longDate(a.preferredDate)}</p>
+                        <p className="text-text-secondary">{a.preferredTime}</p>
+                      </div>
+                      <div className="text-sm min-w-0">
+                        <p>{a.city}</p>
+                        <p className="text-text-secondary">{a.interestedPiece || a.collection}</p>
+                      </div>
+                      <select aria-label={`Status of ${a.customerName}`} value={a.status} disabled={updatingId === a.id} onChange={(e) => changeStatus(a, e.target.value as AppointmentStatus)} className={`form-input form-select min-h-10 py-1.5 text-sm font-semibold ${statusOf(a.status).tone}`}>
+                        {STATUS.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
+                      </select>
+                      <a href={whatsAppUrl(a)} target="_blank" rel="noopener noreferrer" className="btn-quiet justify-center" aria-label={`Message ${a.customerName} on WhatsApp`}>
+                        <MessageCircle size={16} aria-hidden className="text-[#128C4B]" /> WhatsApp
+                      </a>
+                    </div>
+                    {open && (
+                      <div id={`details-${a.id}`} className="grid gap-6 px-4 pb-5 pt-1 lg:pl-[2.9rem] lg:grid-cols-2">
+                        <dl className="text-sm grid grid-cols-[8rem_1fr] gap-x-4 gap-y-2 content-start">
+                          {(
+                            [
+                              ["Collection", a.collection],
+                              ["Piece", a.interestedPiece],
+                              ["Email", a.email],
+                              ["Message", a.message],
+                              ["Received", new Date(a.createdAt).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" })],
+                            ] as const
+                          ).map(([k, v]) => v && (
+                            <div key={k} className="contents">
+                              <dt className="text-text-secondary">{k}</dt>
+                              <dd className="whitespace-pre-wrap [overflow-wrap:anywhere]">{v}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                        <Notes appointment={a} onSaved={replace} />
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          {items.length < total && (
+            <div className="text-center mt-5">
+              <button type="button" className="btn-outline btn-sm" disabled={state === "more"} onClick={() => load(page + 1)}>
+                {state === "more" ? "Loading..." : `Show more (${total - items.length} left)`}
+              </button>
+            </div>
+          )}
+        </>
       )}
-
-      {/* Table */}
-      <div className="bg-white border border-[#E0D8CE] rounded-xs shadow-xs overflow-hidden">
-        {loading ? (
-          <div className="p-12 text-center text-xs text-[#9B8B7E]">Loading appointments...</div>
-        ) : filtered.length === 0 ? (
-          <div className="p-16 text-center text-[#9B8B7E]">
-            <Calendar size={32} className="mx-auto text-[#C9A96E] mb-2" />
-            <p className="text-sm font-medium text-[#1C1814]">No appointment records found</p>
-            <p className="text-xs mt-1">Try clearing your filters.</p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-[#FAF8F5] border-b border-[#E0D8CE] uppercase tracking-wider text-[#9B8B7E]">
-                <tr>
-                  <th className="py-3.5 px-5 font-semibold w-6"></th>
-                  <th className="py-3.5 px-5 font-semibold">Client</th>
-                  <th className="py-3.5 px-5 font-semibold">City & Date</th>
-                  <th className="py-3.5 px-5 font-semibold">Collection & Piece</th>
-                  <th className="py-3.5 px-5 font-semibold">Status</th>
-                  <th className="py-3.5 px-5 font-semibold text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#E0D8CE]">
-                {filtered.map((apt) => {
-                  const isExpanded = expandedId === apt.id;
-
-                  return (
-                    <React.Fragment key={apt.id}>
-                      {/* Main Row */}
-                      <tr
-                        className={`hover:bg-[#FAF8F5]/80 transition-colors cursor-pointer ${isExpanded ? "bg-[#FAF8F5]" : ""}`}
-                        onClick={() => setExpandedId(isExpanded ? null : apt.id)}
-                      >
-                        {/* Expand toggle */}
-                        <td className="py-4 px-4 text-[#9B8B7E]">
-                          {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                        </td>
-
-                        {/* Customer */}
-                        <td className="py-4 px-5">
-                          <div className="font-semibold text-sm text-[#1C1814]">{apt.customerName}</div>
-                          <div className="text-[0.7rem] text-[#9B8B7E] flex items-center gap-1 mt-0.5">
-                            <Phone size={11} /> {apt.phone}
-                          </div>
-                          {apt.email && (
-                            <div className="text-[0.65rem] text-[#9B8B7E]">{apt.email}</div>
-                          )}
-                        </td>
-
-                        {/* City & Date */}
-                        <td className="py-4 px-5">
-                          <div className="font-medium text-[#1C1814] flex items-center gap-1">
-                            <MapPin size={12} className="text-[#C9A96E]" /> {apt.city}
-                          </div>
-                          <div className="text-[0.7rem] text-[#6B5B4E] mt-0.5">
-                            {apt.preferredDate}
-                          </div>
-                          <div className="text-[0.65rem] text-[#9B8B7E]">{apt.preferredTime}</div>
-                        </td>
-
-                        {/* Collection & Piece */}
-                        <td className="py-4 px-5 max-w-[180px]">
-                          <span className="px-2 py-0.5 bg-[#FAF8F5] border border-[#E0D8CE] text-[0.65rem] font-semibold text-[#8C6B2D] uppercase tracking-wider block w-fit mb-1">
-                            {apt.collection}
-                          </span>
-                          {apt.interestedPiece && (
-                            <div className="flex items-center gap-1 text-[0.7rem] text-[#C9A96E] italic">
-                              <Tag size={10} /> {apt.interestedPiece}
-                            </div>
-                          )}
-                        </td>
-
-                        {/* Status */}
-                        <td className="py-4 px-5" onClick={(e) => e.stopPropagation()}>
-                          <select
-                            value={apt.status}
-                            disabled={updatingId === apt.id}
-                            onChange={(e) => handleStatusChange(apt.id, e.target.value as AppointmentStatus)}
-                            className={`text-xs font-semibold py-1 px-2.5 rounded-xs border cursor-pointer uppercase tracking-wider ${STATUS_STYLES[apt.status] ?? "bg-gray-100 border-gray-300 text-gray-700"}`}
-                          >
-                            <option value="pending">Pending</option>
-                            <option value="contacted">Contacted</option>
-                            <option value="confirmed">Confirmed</option>
-                            <option value="completed">Completed</option>
-                            <option value="rescheduled">Rescheduled</option>
-                            <option value="cancelled">Cancelled</option>
-                          </select>
-                        </td>
-
-                        {/* WhatsApp */}
-                        <td className="py-4 px-5 text-right" onClick={(e) => e.stopPropagation()}>
-                          <a
-                            href={buildWhatsAppUrl(apt)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#25D366] text-white hover:bg-[#20bd5a] text-[0.7rem] font-medium rounded-xs shadow-xs transition-colors"
-                          >
-                            <MessageCircle size={13} /> WhatsApp
-                          </a>
-                        </td>
-                      </tr>
-
-                      {/* Expanded Detail Row */}
-                      {isExpanded && (
-                        <tr key={`${apt.id}-detail`} className="bg-[#F2EDE6]/60">
-                          <td colSpan={6} className="px-5 pb-5 pt-2">
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                              {/* Full Appointment Info */}
-                              <div className="md:col-span-2 space-y-3">
-                                <p className="text-[0.65rem] uppercase tracking-widest text-[#9B8B7E] font-semibold flex items-center gap-1">
-                                  <FileText size={12} /> Appointment Details
-                                </p>
-                                <div className="grid grid-cols-2 gap-x-8 gap-y-2 text-xs">
-                                  <div className="flex justify-between border-b border-[#E0D8CE] pb-1">
-                                    <span className="text-[#9B8B7E]">Customer:</span>
-                                    <span className="font-medium text-[#1C1814]">{apt.customerName}</span>
-                                  </div>
-                                  <div className="flex justify-between border-b border-[#E0D8CE] pb-1">
-                                    <span className="text-[#9B8B7E]">Phone:</span>
-                                    <span className="font-medium text-[#1C1814]">{apt.phone}</span>
-                                  </div>
-                                  {apt.email && (
-                                    <div className="flex justify-between border-b border-[#E0D8CE] pb-1 col-span-2">
-                                      <span className="text-[#9B8B7E]">Email:</span>
-                                      <span className="font-medium text-[#1C1814]">{apt.email}</span>
-                                    </div>
-                                  )}
-                                  <div className="flex justify-between border-b border-[#E0D8CE] pb-1">
-                                    <span className="text-[#9B8B7E]">City:</span>
-                                    <span className="font-medium text-[#1C1814]">{apt.city}</span>
-                                  </div>
-                                  <div className="flex justify-between border-b border-[#E0D8CE] pb-1">
-                                    <span className="text-[#9B8B7E]">Preferred Date:</span>
-                                    <span className="font-medium text-[#1C1814]">{apt.preferredDate}</span>
-                                  </div>
-                                  <div className="flex justify-between border-b border-[#E0D8CE] pb-1">
-                                    <span className="text-[#9B8B7E]">Preferred Time:</span>
-                                    <span className="font-medium text-[#1C1814]">{apt.preferredTime}</span>
-                                  </div>
-                                  <div className="flex justify-between border-b border-[#E0D8CE] pb-1">
-                                    <span className="text-[#9B8B7E]">Collection:</span>
-                                    <span className="font-medium text-[#1C1814]">{apt.collection}</span>
-                                  </div>
-                                  {apt.interestedPiece && (
-                                    <div className="flex justify-between border-b border-[#E0D8CE] pb-1 col-span-2">
-                                      <span className="text-[#9B8B7E]">Interested Piece:</span>
-                                      <span className="font-medium text-[#C9A96E] italic">{apt.interestedPiece}</span>
-                                    </div>
-                                  )}
-                                  <div className="flex justify-between border-b border-[#E0D8CE] pb-1">
-                                    <span className="text-[#9B8B7E]">Status:</span>
-                                    <span className={`font-semibold uppercase text-[0.65rem] tracking-wider px-2 py-0.5 rounded-xs ${STATUS_BADGE[apt.status] ?? "bg-gray-100 text-gray-700"}`}>
-                                      {apt.status}
-                                    </span>
-                                  </div>
-                                  <div className="flex justify-between border-b border-[#E0D8CE] pb-1">
-                                    <span className="text-[#9B8B7E]">Received:</span>
-                                    <span className="font-medium text-[#1C1814]">
-                                      {new Date(apt.createdAt).toLocaleDateString("en-PK", { day: "numeric", month: "short", year: "numeric" })}
-                                    </span>
-                                  </div>
-                                </div>
-                                {apt.message && (
-                                  <div className="mt-2 p-3 bg-white border border-[#E0D8CE] text-xs text-[#6B5B4E] italic">
-                                    <span className="text-[#9B8B7E] not-italic font-semibold block mb-1">Customer Note:</span>
-                                    "{apt.message}"
-                                  </div>
-                                )}
-                              </div>
-
-                              {/* Admin Notes */}
-                              <div>
-                                <p className="text-[0.65rem] uppercase tracking-widest text-[#9B8B7E] font-semibold mb-2">
-                                  Private Concierge Notes
-                                </p>
-                                <textarea
-                                  rows={5}
-                                  defaultValue={apt.adminNotes || ""}
-                                  placeholder="e.g. Bring 3 ivory lehengas, client prefers sizes S-M, confirm by Eid..."
-                                  onBlur={(e) => handleSaveNotes(apt.id, e.target.value)}
-                                  className="text-xs px-3 py-2 bg-white border border-[#E0D8CE] w-full focus:outline-none focus:border-[#C9A96E] resize-none leading-relaxed"
-                                />
-                                <p className="text-[0.65rem] text-[#9B8B7E] mt-1">
-                                  Auto-saves on blur. Only visible to admin.
-                                </p>
-                              </div>
-                            </div>
-                          </td>
-                        </tr>
-                      )}
-                    </React.Fragment>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
     </div>
   );
 }

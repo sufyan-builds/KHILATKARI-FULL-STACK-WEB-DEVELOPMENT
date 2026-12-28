@@ -9,7 +9,7 @@ PRAGMA foreign_keys = ON;
 CREATE TABLE admins (
   id            TEXT PRIMARY KEY,
   username      TEXT NOT NULL COLLATE NOCASE UNIQUE,
-  password_hash TEXT NOT NULL,              -- v1$<HMAC-SHA256(AUTH_PEPPER, browser PBKDF2 proof)>, see src/security.ts
+  password_hash TEXT NOT NULL,              -- salted scrypt in PHC format, see src/password.ts
   created_at    TEXT NOT NULL
 );
 

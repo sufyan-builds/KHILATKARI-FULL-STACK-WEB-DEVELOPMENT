@@ -1,6 +1,7 @@
 // Media: admin upload into R2, public delivery from R2. No storage credential ever reaches the browser;
 // the bucket is private and only reachable through this Worker's binding.
-import { Env, HttpError, nowIso, uid } from "./lib";
+import { Env, HttpError, nowIso, parseJson, uid } from "./lib";
+import { getSession } from "./security";
 
 const MB = 1024 * 1024;
 export const MAX_IMAGE = 15 * MB;
@@ -71,14 +72,130 @@ export async function handleUpload(env: Env, req: Request, name: string, adminId
   return `/media/${key}`;
 }
 
+// ---------- Smaller copies ----------
+// The admin's browser resizes each photo before upload (frontend/src/utils/imageSizes.ts) and sends the copies here.
+// That needs no paid service and no Worker CPU. "max" is the largest copy (2400 px) and, unlike the original,
+// carries no camera metadata such as GPS position.
+export const SIZES = ["w480", "w960", "w1600", "max"] as const;
+const MAX_VARIANT = 5 * MB;
+const variantKey = (key: string, size: string) => `variants/${key}/${size}`;
+
+export async function handleVariant(env: Env, req: Request, key: string, size: string) {
+  if (!(SIZES as readonly string[]).includes(size)) throw new HttpError(400, "Unknown image size");
+  const asset = await env.DB.prepare("SELECT id, content_type FROM media_assets WHERE r2_key = ?").bind(key).first<{ id: string; content_type: string }>();
+  if (!asset || !asset.content_type.startsWith("image/")) throw new HttpError(404, "Image not found");
+  const length = Number(req.headers.get("content-length"));
+  if (!length) throw new HttpError(411, "Content-Length required");
+  if (length > MAX_VARIANT) throw new HttpError(413, "Image copy is too large");
+  const bytes = new Uint8Array(await req.arrayBuffer()); // small and bounded, so buffering is fine
+  const type = signatureMatches(bytes, "webp") ? "image/webp" : signatureMatches(bytes, "jpg") ? "image/jpeg" : null;
+  if (!type) throw new HttpError(400, "Image copies must be WebP or JPEG");
+  await env.MEDIA.put(variantKey(key, size), bytes, { httpMetadata: { contentType: type } });
+  // json_insert('$[#]') appends in one statement, so parallel uploads cannot lose each other's entry.
+  await env.DB.prepare(
+    "UPDATE media_assets SET variants = json_insert(variants, '$[#]', ?2) WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM json_each(variants) WHERE value = ?2)",
+  ).bind(asset.id, size).run();
+  return { key, size, contentType: type };
+}
+
+// ---------- Library and bin ----------
+const DAY = 86_400_000;
+const GRACE_DAYS = 7; // a fresh upload may belong to a form nobody has saved yet
+const BIN_DAYS = 30;
+interface AssetRow { id: string; r2_key: string; content_type: string; size_bytes: number; original_name: string | null; created_at: string; variants: string; trashed_at: string | null }
+
+/** Every uploaded file that content refers to, with the places that use it. */
+async function references(env: Env): Promise<Map<string, string[]>> {
+  const [products, categories, pages] = await env.DB.batch<{ url: string; place: string }>([
+    env.DB.prepare("SELECT m.url AS url, 'Product: ' || p.name AS place FROM product_media m JOIN products p ON p.id = m.product_id WHERE m.url LIKE '%/media/uploads/%'"),
+    env.DB.prepare("SELECT cover_image AS url, 'Category: ' || name AS place FROM categories WHERE cover_image LIKE '%/media/uploads/%'"),
+    env.DB.prepare("SELECT content AS url, 'Website pages' AS place FROM homepage_content"),
+  ]);
+  const used = new Map<string, string[]>();
+  for (const row of [...products.results, ...categories.results, ...pages.results]) {
+    for (const [, raw] of row.url.matchAll(/\/media\/(uploads\/[^\s"'?#\\]+)/g)) {
+      let key = raw;
+      try { key = decodeURIComponent(raw); } catch { /* keep the raw text */ }
+      const places = used.get(key) ?? [];
+      if (!places.includes(row.place)) places.push(row.place);
+      used.set(key, places);
+    }
+  }
+  return used;
+}
+
+const daysSince = (iso: string) => (Date.now() - Date.parse(iso)) / DAY;
+
+function describe(env: Env, a: AssetRow, usedIn: string[]) {
+  const trashed = a.trashed_at !== null;
+  return {
+    id: a.id, url: `/media/${a.r2_key}`, name: a.original_name || a.r2_key.split("/").pop(), contentType: a.content_type,
+    sizeBytes: a.size_bytes, createdAt: a.created_at, sizes: parseJson<string[]>(a.variants, []), usedIn, trashedAt: a.trashed_at,
+    canTrash: !trashed && usedIn.length === 0 && daysSince(a.created_at) >= GRACE_DAYS,
+    canPurge: trashed && usedIn.length === 0 && daysSince(a.trashed_at!) >= BIN_DAYS && env.MEDIA_PURGE_ENABLED === "true",
+  };
+}
+
+export async function listMedia(env: Env) {
+  const [rows, used] = await Promise.all([
+    env.DB.prepare("SELECT * FROM media_assets ORDER BY created_at DESC LIMIT 1000").all<AssetRow>(),
+    references(env),
+  ]);
+  return {
+    files: rows.results.map((a) => describe(env, a, used.get(a.r2_key) ?? [])),
+    graceDays: GRACE_DAYS, binDays: BIN_DAYS, purgeEnabled: env.MEDIA_PURGE_ENABLED === "true",
+  };
+}
+
+async function loadAsset(env: Env, id: string) {
+  const a = await env.DB.prepare("SELECT * FROM media_assets WHERE id = ?").bind(id).first<AssetRow>();
+  if (!a) throw new HttpError(404, "File not found");
+  return { row: a, info: describe(env, a, (await references(env)).get(a.r2_key) ?? []) };
+}
+
+export async function setTrashed(env: Env, id: string, trash: boolean) {
+  const { info } = await loadAsset(env, id);
+  if (trash && info.usedIn.length) throw new HttpError(409, `This file is still used in ${info.usedIn.join(", ")}`);
+  if (trash && !info.trashedAt && !info.canTrash) throw new HttpError(409, `Files can be moved to the bin ${GRACE_DAYS} days after upload`);
+  await env.DB.prepare("UPDATE media_assets SET trashed_at = CASE WHEN ?2 THEN COALESCE(trashed_at, ?3) ELSE NULL END WHERE id = ?1")
+    .bind(id, trash ? 1 : 0, nowIso()).run();
+  return (await loadAsset(env, id)).info;
+}
+
+/** The only code that deletes a stored file after a successful upload. Usage is checked again here, at the last moment. */
+export async function purgeMedia(env: Env, id: string) {
+  const { row, info } = await loadAsset(env, id);
+  if (env.MEDIA_PURGE_ENABLED !== "true") throw new HttpError(403, "Permanent deletion is switched off");
+  if (info.usedIn.length) throw new HttpError(409, `This file is still used in ${info.usedIn.join(", ")}`);
+  if (!info.canPurge) throw new HttpError(409, `Files can be deleted after ${BIN_DAYS} days in the bin`);
+  await env.MEDIA.delete([...SIZES.map((s) => variantKey(row.r2_key, s)), row.r2_key]);
+  await env.DB.prepare("DELETE FROM media_assets WHERE id = ?").bind(id).run();
+}
+
+/** Picks what to send for /media/<key>. Photos go out as a resized copy when one exists; ?original=1 is for admins. */
+async function pickObject(env: Env, req: Request, key: string, q: URLSearchParams): Promise<{ key: string; exact: boolean }> {
+  if (/\.(mp4|webm|mov|ogg|gif)$/i.test(key)) return { key, exact: true };
+  if (q.get("original") === "1") {
+    if (!(await getSession(env, req))) throw new HttpError(403, "Sign in to download the original");
+    return { key, exact: false };
+  }
+  const wanted = SIZES.find((s) => s === `w${q.get("w")}`);
+  for (const size of wanted ? [wanted, "max"] : ["max"]) {
+    if (await env.MEDIA.head(variantKey(key, size))) return { key: variantKey(key, size), exact: true };
+  }
+  return { key, exact: false }; // copies may still be uploading, so this answer must not be cached for long
+}
+
 /** GET/HEAD /media/<key>: conditional requests, byte ranges (needed for video seeking), immutable caching. */
-export async function serveMedia(env: Env, req: Request, key: string): Promise<Response> {
-  if (!key.startsWith("uploads/")) return new Response("Not found", { status: 404 });
+export async function serveMedia(env: Env, req: Request, requested: string, q = new URLSearchParams()): Promise<Response> {
+  if (!requested.startsWith("uploads/")) return new Response("Not found", { status: 404 });
+  const { key, exact } = await pickObject(env, req, requested, q);
   const base = (o: R2Object) => {
     const h = new Headers({
       "Content-Type": o.httpMetadata?.contentType || "application/octet-stream",
       ETag: o.httpEtag,
-      "Cache-Control": "public, max-age=31536000, immutable", // keys are unique per upload
+      // Keys are unique per upload, so a final answer never changes.
+      "Cache-Control": q.get("original") === "1" ? "private, no-store" : exact ? "public, max-age=31536000, immutable" : "public, max-age=300",
       "Accept-Ranges": "bytes",
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; sandbox",

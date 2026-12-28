@@ -18,6 +18,7 @@ import { CITIES, CATEGORIES, BRAND, WHATSAPP_URL, APPOINTMENT_PROCESS } from "..
 import { appointmentsService } from "../services/appointments";
 import { apiErrorMessage } from "../services/api";
 import { categoriesService } from "../services/categories";
+import { useTurnstile } from "../components/ui/useTurnstile";
 import type { AppointmentCreate } from "../types";
 
 export default function AppointmentPage() {
@@ -101,6 +102,8 @@ export default function AppointmentPage() {
     }
   }, [preselectedCollection, preselectedProductId, preselectedProductName]);
 
+  const check = useTurnstile("booking");
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage("");
@@ -112,13 +115,14 @@ export default function AppointmentPage() {
 
     setLoading(true);
     try {
-      const res = await appointmentsService.submit(formData);
+      const res = await appointmentsService.submit({ ...formData, turnstileToken: check.token });
       if (res.success) {
         setSubmitted(true);
       } else {
         setErrorMessage(res.message || "Failed to submit request. Please try again or reach out on WhatsApp.");
       }
     } catch (err) {
+      check.reset(); // a token works only once
       setErrorMessage(
         apiErrorMessage(err, "A network error occurred. Please contact us directly via WhatsApp for instant booking.")
       );
@@ -168,20 +172,20 @@ export default function AppointmentPage() {
 
             <div className="bg-[#FAF8F5] border border-[#E0D8CE] p-5 mb-8 text-left text-xs md:text-sm space-y-2.5">
               <div className="flex justify-between">
-                <span className="text-[#9B8B7E]">City:</span>
+                <span className="text-text-muted">City:</span>
                 <span className="font-medium text-[#1C1814]">{formData.city}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#9B8B7E]">Preferred Slot:</span>
+                <span className="text-text-muted">Preferred Slot:</span>
                 <span className="font-medium text-[#1C1814]">{formData.preferredTime}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-[#9B8B7E]">Collection:</span>
+                <span className="text-text-muted">Collection:</span>
                 <span className="font-medium text-[#1C1814]">{formData.collection}</span>
               </div>
               {formData.interestedPiece && (
                 <div className="flex justify-between">
-                  <span className="text-[#9B8B7E]">Interested Piece:</span>
+                  <span className="text-text-muted">Interested Piece:</span>
                   <span className="font-medium text-[#1C1814]">{formData.interestedPiece}</span>
                 </div>
               )}
@@ -261,7 +265,7 @@ export default function AppointmentPage() {
                       className="form-input form-input-with-icon"
                     />
                   </div>
-                  <p className="text-[0.7rem] text-[#9B8B7E] mt-1.5">We will message you on WhatsApp to confirm your booking date &amp; slot.</p>
+                  <p className="text-[0.75rem] text-text-muted mt-1.5">We will message you on WhatsApp to confirm your booking date &amp; slot.</p>
                 </div>
 
                 {/* Email (optional) */}
@@ -333,7 +337,7 @@ export default function AppointmentPage() {
                 </div>
 
                 {/* Date & Time Slot row */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                <div className="grid grid-cols-1 gap-5">
                   {/* Preferred Date */}
                   <div>
                     <label htmlFor="preferredDate" className="form-label">
@@ -387,7 +391,7 @@ export default function AppointmentPage() {
                     <div className="flex items-center gap-3 px-4 py-3 bg-[#F2EDE6] border border-[#C9A96E]/40">
                       <Tag size={15} className="text-[#C9A96E] flex-shrink-0" />
                       <span className="text-sm font-medium text-[#1C1814] truncate">{formData.interestedPiece}</span>
-                      <span className="text-[0.7rem] text-[#9B8B7E] ml-auto flex-shrink-0">Pre-filled</span>
+                      <span className="text-[0.75rem] text-text-muted ml-auto flex-shrink-0">Pre-filled</span>
                     </div>
                   </div>
                 )}
@@ -407,10 +411,12 @@ export default function AppointmentPage() {
                   />
                 </div>
 
+                {check.widget}
+
                 {/* Submit */}
                 <button
                   type="submit"
-                  disabled={loading}
+                  disabled={loading || check.waiting}
                   id="submit-appointment"
                   className="btn-gold w-full py-4 text-center justify-center flex items-center gap-2 cursor-pointer"
                 >
@@ -444,7 +450,7 @@ export default function AppointmentPage() {
                       </span>
                       <div>
                         <h4 className="text-sm font-semibold text-[#1C1814] mb-1">{step.title}</h4>
-                        <p className="text-xs text-[#6B5B4E] leading-relaxed">{step.description}</p>
+                        <p className="text-sm text-[#6B5B4E] leading-relaxed">{step.description}</p>
                       </div>
                     </div>
                   ))}
@@ -469,7 +475,7 @@ export default function AppointmentPage() {
                   href={WHATSAPP_URL("Hello KhilatKari! I'd like to book an exclusive home appointment.")}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="btn-gold w-full text-center flex items-center justify-center gap-2 py-3"
+                  className="btn-gold whitespace-normal w-full text-center flex items-center justify-center gap-2 py-3"
                 >
                   <MessageCircle size={16} />
                   Message on WhatsApp ({BRAND.whatsappDisplay})
@@ -478,7 +484,7 @@ export default function AppointmentPage() {
 
               {/* Service Areas */}
               <div className="border border-[#E0D8CE] p-6 bg-white">
-                <h4 className="text-xs uppercase tracking-widest text-[#9B8B7E] font-semibold mb-3">
+                <h4 className="text-xs uppercase tracking-widest text-text-muted font-semibold mb-3">
                   Service Cities
                 </h4>
                 <div className="flex flex-wrap gap-2">
@@ -491,7 +497,7 @@ export default function AppointmentPage() {
                     </span>
                   ))}
                 </div>
-                <p className="text-[0.75rem] text-[#9B8B7E] mt-3">
+                <p className="text-[0.75rem] text-text-muted mt-3">
                   Private consultations include in-home fabric draping, size measurements, and custom embroidery options.
                 </p>
               </div>
