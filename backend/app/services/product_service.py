@@ -1,3 +1,4 @@
+import asyncio
 import re
 from typing import Optional, List
 from datetime import datetime, timezone
@@ -19,7 +20,7 @@ def doc_to_dict(doc: dict) -> dict:
         return None
     doc["id"] = str(doc.pop("_id"))
     if not doc.get("availability"):
-        doc["availability"] = "available"
+        doc["availability"] = "Available"
     if "videos" not in doc or doc.get("videos") is None:
         doc["videos"] = []
     return doc
@@ -54,16 +55,25 @@ async def get_all_products(
             {"name": {"$regex": safe_search, "$options": "i"}},
             {"description": {"$regex": safe_search, "$options": "i"}},
             {"color": {"$regex": safe_search, "$options": "i"}},
+            {"fabric": {"$regex": safe_search, "$options": "i"}},
+            {"craftsmanship": {"$regex": safe_search, "$options": "i"}},
+            {"category": {"$regex": safe_search, "$options": "i"}},
         ]
     if featured is not None:
         query["featured"] = featured
     if available is not None:
         query["available"] = available
 
-    total = await col.count_documents(query)
     skip = (page - 1) * limit
     cursor = col.find(query).sort("createdAt", -1).skip(skip).limit(limit)
-    products = [doc_to_dict(doc) async for doc in cursor]
+
+    async def _fetch_docs():
+        return [doc_to_dict(doc) async for doc in cursor]
+
+    total, products = await asyncio.gather(
+        col.count_documents(query),
+        _fetch_docs(),
+    )
     return {"products": products, "total": total, "page": page, "pages": (total + limit - 1) // limit}
 
 
@@ -148,6 +158,8 @@ async def get_collections_summary() -> List[dict]:
 
 async def get_stats() -> dict:
     col = get_products_collection()
-    total = await col.count_documents({})
-    featured = await col.count_documents({"featured": True})
+    total, featured = await asyncio.gather(
+        col.count_documents({}),
+        col.count_documents({"featured": True}),
+    )
     return {"totalProducts": total, "featuredProducts": featured}

@@ -20,59 +20,98 @@ import {
   handleMediaImageError,
 } from "../utils/media";
 
+const AVAILABILITY_BADGE_STYLES: Record<string, string> = {
+  reserved: "bg-amber-50 text-amber-700 border-amber-200",
+  sold: "bg-red-50 text-red-700 border-red-200",
+  archived: "bg-gray-100 text-gray-600 border-gray-200",
+};
+
+function getDefaultMedia(item: Product | null): { type: "image" | "video"; url: string } {
+  if (item?.images && item.images.length > 0) {
+    return { type: "image", url: item.images[0] };
+  }
+  if (item?.videos && item.videos.length > 0) {
+    return { type: "video", url: item.videos[0] };
+  }
+  return { type: "image", url: "" };
+}
+
 export default function ProductDetailPage() {
   const { slug } = useParams<{ slug: string }>();
   const navigate = useNavigate();
-  const [product, setProduct] = useState<Product | null>(null);
+  const initialCachedProduct = slug ? productsService.getCachedBySlug(slug) : null;
+  const [product, setProduct] = useState<Product | null>(initialCachedProduct);
   const [relatedProducts, setRelatedProducts] = useState<Product[]>([]);
-  const [selectedMedia, setSelectedMedia] = useState<{ type: "image" | "video"; url: string }>({
-    type: "image",
-    url: "",
-  });
+  const [selectedMedia, setSelectedMedia] = useState<{ type: "image" | "video"; url: string }>(() =>
+    getDefaultMedia(initialCachedProduct)
+  );
   const [videoError, setVideoError] = useState(false);
   const [prevSlug, setPrevSlug] = useState(slug);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState<boolean>(() => !initialCachedProduct);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
 
+  // Reset media selection and video error cleanly whenever navigating to another product slug
   if (slug !== prevSlug) {
     setPrevSlug(slug);
     setVideoError(false);
+    const nextCached = slug ? productsService.getCachedBySlug(slug) : null;
+    setProduct(nextCached);
+    setSelectedMedia(getDefaultMedia(nextCached));
+    setLoading(!nextCached);
+    setError("");
   }
 
   useEffect(() => {
     if (!slug) return;
-    setLoading(true);
-    setError("");
+    let cancelled = false;
+    const cachedItem = productsService.getCachedBySlug(slug);
     window.scrollTo(0, 0);
 
     productsService
       .getBySlug(slug)
       .then((res) => {
+        if (cancelled) return null;
         if (res.success && res.data) {
           const item = res.data;
           setProduct(item);
-          if (item.images && item.images.length > 0) {
-            setSelectedMedia({ type: "image", url: item.images[0] });
-          } else if (item.videos && item.videos.length > 0) {
-            setSelectedMedia({ type: "video", url: item.videos[0] });
-          }
+          setSelectedMedia((prev) => {
+            const belongsToItem =
+              (prev.type === "image" && Boolean(item.images?.includes(prev.url))) ||
+              (prev.type === "video" && Boolean(item.videos?.includes(prev.url)));
+            if (prev.url && belongsToItem) return prev;
+            return getDefaultMedia(item);
+          });
           // Fetch related in same category
           return productsService.getAll({ category: item.category, limit: 4 });
         } else {
-          setError("Product not found");
+          if (!cachedItem) {
+            setError("Product not found");
+          }
           return null;
         }
       })
       .then((relatedRes) => {
+        if (cancelled) return;
         if (relatedRes && relatedRes.success && relatedRes.data) {
           setRelatedProducts(
             relatedRes.data.products.filter((p) => p.slug !== slug).slice(0, 3)
           );
         }
       })
-      .catch(() => setError("Unable to load piece details."))
-      .finally(() => setLoading(false));
+      .catch(() => {
+        if (cancelled) return;
+        if (!cachedItem) {
+          setError("Unable to load piece details.");
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [slug]);
 
   const handleShare = () => {
@@ -317,7 +356,7 @@ export default function ProductDetailPage() {
           <div className="lg:col-span-5 flex flex-col justify-between">
             <div>
               {/* Category & Badges */}
-              <div className="flex items-center gap-3 mb-3">
+              <div className="flex flex-wrap items-center gap-2.5 mb-3">
                 <span className="text-xs font-semibold tracking-[0.15em] uppercase text-[#C9A96E]">
                   {product.category}
                 </span>
@@ -326,6 +365,18 @@ export default function ProductDetailPage() {
                     Curated Signature
                   </span>
                 )}
+                {(() => {
+                  const status = product.availability?.trim();
+                  if (!status || status.toLowerCase() === "available") return null;
+                  const style =
+                    AVAILABILITY_BADGE_STYLES[status.toLowerCase()] ??
+                    "bg-gray-100 text-gray-600 border-gray-200";
+                  return (
+                    <span className={`px-2 py-0.5 text-[0.65rem] tracking-wider uppercase border font-medium ${style}`}>
+                      {status}
+                    </span>
+                  );
+                })()}
               </div>
 
               {/* Title */}
@@ -360,7 +411,7 @@ export default function ProductDetailPage() {
               {/* Description */}
               {product.description && (
                 <div className="mb-6">
-                  <p className="text-[#6B5B4E] text-sm md:text-base leading-relaxed">
+                  <p className="text-[#6B5B4E] text-sm md:text-base leading-relaxed whitespace-pre-line">
                     {product.description}
                   </p>
                 </div>

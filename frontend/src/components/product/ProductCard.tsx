@@ -2,28 +2,36 @@ import { Link } from "react-router-dom";
 import type { Product } from "../../types";
 import { formatPrice } from "../../utils/format";
 import { getResponsiveImageProps, handleMediaImageError } from "../../utils/media";
+import { prefetchRoute } from "../../utils/routePrefetch";
 
 interface ProductCardProps {
   product: Product;
 }
 
 const AVAILABILITY_STYLES: Record<string, string> = {
-  Available: "bg-[#F7F2EA] text-[#8B6B38] border-[#E0D8CE]",
-  Reserved: "bg-amber-50 text-amber-700 border-amber-200",
-  Sold: "bg-red-50 text-red-700 border-red-200",
-  Archived: "bg-gray-100 text-gray-500 border-gray-200",
+  available: "bg-[#F7F2EA] text-[#8B6B38] border-[#E0D8CE]",
+  reserved: "bg-amber-50 text-amber-700 border-amber-200",
+  sold: "bg-red-50 text-red-700 border-red-200",
+  archived: "bg-gray-100 text-gray-500 border-gray-200",
 };
 
 export default function ProductCard({ product }: ProductCardProps) {
   const rawMainImage = product.images?.[0];
   const imgProps = getResponsiveImageProps(rawMainImage, "card");
-  const availabilityLabel = product.availability && product.availability !== "Available"
-    ? product.availability
-    : null;
+  const normalizedAvailability = product.availability?.trim();
+  const availabilityLabel =
+    normalizedAvailability && normalizedAvailability.toLowerCase() !== "available"
+      ? normalizedAvailability
+      : null;
 
   return (
     <article className="product-card group active:scale-[0.99] transition-transform">
-      <Link to={`/products/${product.slug}`} className="h-full flex flex-col justify-between">
+      <Link
+        to={`/products/${product.slug}`}
+        onMouseEnter={() => prefetchRoute(`/products/${product.slug}`)}
+        onTouchStart={() => prefetchRoute(`/products/${product.slug}`)}
+        className="h-full flex flex-col justify-between"
+      >
         {/* Image Container */}
         <div className="relative overflow-hidden bg-[#F2EDE6]">
           <img
@@ -41,7 +49,7 @@ export default function ProductCard({ product }: ProductCardProps) {
           {(availabilityLabel || product.featured) && (
             <div className="absolute top-2.5 left-2.5 right-2.5 flex items-start justify-between gap-1 pointer-events-none z-10">
               {availabilityLabel ? (
-                <span className={`badge text-[0.6rem] sm:text-[0.65rem] border ${AVAILABILITY_STYLES[availabilityLabel] ?? "bg-gray-100 text-gray-600 border-gray-200"}`}>
+                <span className={`badge text-[0.6rem] sm:text-[0.65rem] border ${AVAILABILITY_STYLES[availabilityLabel.toLowerCase()] ?? "bg-gray-100 text-gray-600 border-gray-200"}`}>
                   {availabilityLabel}
                 </span>
               ) : (

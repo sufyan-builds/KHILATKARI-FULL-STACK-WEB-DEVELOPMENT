@@ -11,6 +11,15 @@ const LOCAL_MODEL_TO_CLOUDINARY: Record<string, string> = Object.fromEntries(
   ])
 );
 
+const highResSessionUrls = new Map<string, { width: number; url: string }>();
+
+function getCanonicalCloudinaryKey(url: string): string {
+  return url.replace(
+    /\/image\/upload\/(?:[^/]+\/)?(v\d+\/)/,
+    "/image/upload/$1"
+  );
+}
+
 function hasCloudinaryTransforms(afterUpload: string): boolean {
   const firstSegment = afterUpload.split("/")[0] || "";
   if (!firstSegment || /^v\d+$/i.test(firstSegment)) {
@@ -30,6 +39,22 @@ function canOptimizeCloudinaryImage(url: string): boolean {
   return !hasCloudinaryTransforms(afterUpload);
 }
 
+function canOptimizeCloudinaryVideo(url: string): boolean {
+  if (!url.includes("res.cloudinary.com") || !url.includes("/video/upload/")) {
+    return false;
+  }
+  const idx = url.indexOf("/video/upload/");
+  const afterUpload = url.slice(idx + "/video/upload/".length);
+  return !hasCloudinaryTransforms(afterUpload);
+}
+
+function buildCloudinaryImageUrl(url: string, safeWidth: number): string {
+  return url.replace(
+    "/image/upload/",
+    `/image/upload/f_auto,q_auto,c_limit,w_${safeWidth}/`
+  );
+}
+
 /**
  * Resolves static `/images/models/model-*.jpg` paths to their MD5-verified
  * Cloudinary URLs so category covers and legacy references benefit from CDN
@@ -43,11 +68,33 @@ export function optimizeCloudinaryUrl(url: string, maxWidth: number = 1200): str
   if (!canOptimizeCloudinaryImage(url)) {
     return url;
   }
+
+  const safeWidth = Number.isFinite(maxWidth) && maxWidth > 0 ? Math.round(maxWidth) : 1200;
+  const canonicalKey = getCanonicalCloudinaryKey(url);
+  const existing = highResSessionUrls.get(canonicalKey);
+
+  // If this exact asset was already requested at a higher or equal width in this session
+  // (e.g. single-URL hero/detail asset at 1200px reused in a smaller slot),
+  // return the already-loaded URL so the browser reuses its memory/HTTP cache.
+  if (existing && existing.width >= safeWidth) {
+    return existing.url;
+  }
+
   // c_limit ensures smaller originals (e.g. 1080px) are never upscaled
-  return url.replace(
-    "/image/upload/",
-    `/image/upload/f_auto,q_auto,c_limit,w_${maxWidth}/`
-  );
+  const transformed = buildCloudinaryImageUrl(url, safeWidth);
+
+  if (safeWidth >= 1000) {
+    highResSessionUrls.set(canonicalKey, { width: safeWidth, url: transformed });
+  }
+
+  return transformed;
+}
+
+export function optimizeCloudinaryVideoUrl(url: string): string {
+  if (!canOptimizeCloudinaryVideo(url)) {
+    return url;
+  }
+  return url.replace("/video/upload/", "/video/upload/f_auto,q_auto/");
 }
 
 /**
@@ -81,11 +128,13 @@ export function getMediaUrl(src?: string, maxWidth: number = 1200): string {
   const resolvedLower = resolved.toLowerCase();
 
   if (resolvedLower.startsWith("https://") || resolvedLower.startsWith("http://")) {
-    if (
-      resolvedLower.includes("res.cloudinary.com") &&
-      resolvedLower.includes("/image/upload/")
-    ) {
-      return optimizeCloudinaryUrl(resolved, maxWidth);
+    if (resolvedLower.includes("res.cloudinary.com")) {
+      if (resolvedLower.includes("/image/upload/")) {
+        return optimizeCloudinaryUrl(resolved, maxWidth);
+      }
+      if (resolvedLower.includes("/video/upload/")) {
+        return optimizeCloudinaryVideoUrl(resolved);
+      }
     }
     return resolved;
   }
@@ -168,24 +217,31 @@ const PRESET_CONFIG: Record<
 /**
  * Returns `src`, and when backed by an optimizable Cloudinary image, also
  * `srcSet` and `sizes` tuned to the UI slot.
+ * If the exact asset is already cached in `highResSessionUrls` at >= defaultWidth,
+ * returns that single cached URL cleanly without emitting mismatched `srcSet` descriptors.
  */
 export function getResponsiveImageProps(
   src?: string,
   preset: ResponsiveMediaPreset = "card"
 ): { src: string; srcSet?: string; sizes?: string } {
   const cfg = PRESET_CONFIG[preset];
-  const fallbackSrc = getMediaUrl(src, cfg.defaultWidth);
 
   if (!src) {
-    return { src: fallbackSrc };
+    return { src: getMediaUrl(src, cfg.defaultWidth) };
   }
   const resolved = resolveCanonicalSource(src.trim());
   if (cfg.widths.length <= 1 || !canOptimizeCloudinaryImage(resolved)) {
-    return { src: fallbackSrc };
+    return { src: getMediaUrl(src, cfg.defaultWidth) };
   }
 
+  const existing = highResSessionUrls.get(getCanonicalCloudinaryKey(resolved));
+  if (existing && existing.width >= cfg.defaultWidth) {
+    return { src: existing.url };
+  }
+
+  const fallbackSrc = buildCloudinaryImageUrl(resolved, cfg.defaultWidth);
   const srcSet = cfg.widths
-    .map((w) => `${optimizeCloudinaryUrl(resolved, w)} ${w}w`)
+    .map((w) => `${buildCloudinaryImageUrl(resolved, w)} ${w}w`)
     .join(", ");
 
   return {

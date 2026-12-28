@@ -1,3 +1,4 @@
+import asyncio
 import re
 from typing import Optional, List, Dict, Any
 from datetime import datetime, timezone
@@ -10,7 +11,7 @@ DEFAULT_BASELINE_CATEGORIES = [
     {
         "name": "Chikankari",
         "slug": "chikankari",
-        "coverImage": "/images/models/model-1.jpg",
+        "coverImage": "",
         "description": "Delicate thread embroidery on chiffon",
         "homepageDescription": "Delicate thread embroidery on chiffon",
         "imagePosition": {"zoom": 1.0, "posX": 50.0, "posY": 0.0},
@@ -22,7 +23,7 @@ DEFAULT_BASELINE_CATEGORIES = [
     {
         "name": "Kamdani",
         "slug": "kamdani",
-        "coverImage": "/images/models/model-4.jpg",
+        "coverImage": "",
         "description": "Shimmering metal thread work",
         "homepageDescription": "Shimmering metal thread work",
         "imagePosition": {"zoom": 1.0, "posX": 50.0, "posY": 0.0},
@@ -34,7 +35,7 @@ DEFAULT_BASELINE_CATEGORIES = [
     {
         "name": "Gota & Mukesh",
         "slug": "gota-mukesh",
-        "coverImage": "/images/models/model-6.jpg",
+        "coverImage": "",
         "description": "Ornate gold ribbon embellishment",
         "homepageDescription": "Ornate gold ribbon embellishment",
         "imagePosition": {"zoom": 1.0, "posX": 50.0, "posY": 0.0},
@@ -46,7 +47,7 @@ DEFAULT_BASELINE_CATEGORIES = [
     {
         "name": "Kashmiri Shawls",
         "slug": "kashmiri-shawls",
-        "coverImage": "/images/models/model-7.jpg",
+        "coverImage": "",
         "description": "Authentic Pashmina craftsmanship",
         "homepageDescription": "Authentic Pashmina craftsmanship",
         "imagePosition": {"zoom": 1.0, "posX": 50.0, "posY": 0.0},
@@ -58,7 +59,7 @@ DEFAULT_BASELINE_CATEGORIES = [
     {
         "name": "Bridal Wear",
         "slug": "bridal-wear",
-        "coverImage": "/images/models/model-9.jpg",
+        "coverImage": "",
         "description": "Bespoke bridal ensembles",
         "homepageDescription": "Bespoke bridal ensembles",
         "imagePosition": {"zoom": 1.0, "posX": 50.0, "posY": 0.0},
@@ -70,7 +71,7 @@ DEFAULT_BASELINE_CATEGORIES = [
     {
         "name": "Traditional Wear",
         "slug": "traditional-wear",
-        "coverImage": "/images/models/model-10.jpg",
+        "coverImage": "",
         "description": "Classic South Asian silhouettes and timeless needlework",
         "homepageDescription": "Classic South Asian silhouettes and timeless needlework",
         "imagePosition": {"zoom": 1.0, "posX": 50.0, "posY": 0.0},
@@ -108,8 +109,14 @@ def doc_to_dict(doc: dict) -> dict:
     return doc
 
 
+_baseline_seeded: bool = False
+
+
 async def ensure_baseline_categories():
     """Seed the 6 baseline categories if categories collection is empty."""
+    global _baseline_seeded
+    if _baseline_seeded:
+        return
     col = get_categories_collection()
     count = await col.count_documents({})
     if count == 0:
@@ -124,6 +131,7 @@ async def ensure_baseline_categories():
             docs.append(doc)
         if docs:
             await col.insert_many(docs)
+    _baseline_seeded = True
 
 
 async def get_all_categories(
@@ -143,12 +151,24 @@ async def get_all_categories(
 
     sort_field = "homepageOrder" if featured_homepage_only else "displayOrder"
     cursor = col.find(query).sort([(sort_field, 1), ("name", 1)])
-    categories = [doc_to_dict(doc) async for doc in cursor]
 
-    # Dynamically compute product counts
+    async def _fetch_categories():
+        return [doc_to_dict(doc) async for doc in cursor]
+
+    async def _fetch_product_counts():
+        counts: Dict[str, int] = {}
+        async for doc in prod_col.aggregate([{"$group": {"_id": "$category", "count": {"$sum": 1}}}]):
+            if doc.get("_id"):
+                counts[doc["_id"]] = doc["count"]
+        return counts
+
+    categories, counts_map = await asyncio.gather(
+        _fetch_categories(),
+        _fetch_product_counts(),
+    )
+
     for cat in categories:
-        cnt = await prod_col.count_documents({"category": cat["name"]})
-        cat["productCount"] = cnt
+        cat["productCount"] = counts_map.get(cat["name"], 0)
 
     return categories
 
@@ -274,6 +294,8 @@ async def delete_category(cat_id: str) -> bool:
         )
 
     res = await col.delete_one({"_id": ObjectId(cat_id)})
+    global _baseline_seeded
+    _baseline_seeded = False
     return res.deleted_count == 1
 
 
