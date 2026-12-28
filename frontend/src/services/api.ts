@@ -1,4 +1,4 @@
-import axios from "axios";
+import axios, { type InternalAxiosRequestConfig } from "axios";
 
 // Production Render backend domain
 const PROD_API_ORIGIN = "https://ms-fashion-closet.onrender.com";
@@ -38,6 +38,29 @@ api.interceptors.request.use((config) => {
     config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
+});
+
+// Retry failed reads. A sleeping backend can take longer to start than one
+// request timeout, and a first-time visitor has no cached content to fall back on.
+// Only GET is retried, so a submission can never be sent twice.
+const MAX_GET_RETRIES = 2;
+const RETRYABLE_STATUS = new Set([502, 503, 504]);
+
+type RetryConfig = InternalAxiosRequestConfig & { retryCount?: number };
+
+api.interceptors.response.use(undefined, async (err) => {
+  const config = err.config as RetryConfig | undefined;
+  const retryable =
+    config?.method?.toLowerCase() === "get" &&
+    !axios.isCancel(err) &&
+    (!err.response || RETRYABLE_STATUS.has(err.response.status));
+  const attempt = config?.retryCount ?? 0;
+  if (!config || !retryable || attempt >= MAX_GET_RETRIES) {
+    return Promise.reject(err);
+  }
+  config.retryCount = attempt + 1;
+  await new Promise((resolve) => setTimeout(resolve, 1500 * (attempt + 1)));
+  return api(config);
 });
 
 // Handle 401 — redirect to login
