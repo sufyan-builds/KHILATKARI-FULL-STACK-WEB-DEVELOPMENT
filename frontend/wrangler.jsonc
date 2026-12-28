@@ -1,0 +1,10 @@
+{
+  // Build with VITE_API_URL=/api so the site calls the backend through this Worker.
+  "name": "khilatkari",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist", "binding": "ASSETS", "not_found_handling": "none" },
+  // Not a secret. Change this when the backend moves.
+  "vars": { "BACKEND_ORIGIN": "https://ms-fashion-closet.onrender.com" },
+  "observability": { "enabled": true }
+}
