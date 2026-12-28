@@ -50,12 +50,12 @@ export default function Footer() {
             </p>
 
             {/* Direct Concierge Contact Links */}
-            <div className="pt-2 flex flex-wrap gap-x-6 gap-y-2 text-xs">
+            <div className="pt-2 flex flex-wrap gap-x-6 text-xs">
               <a
                 href={WHATSAPP_URL("Hello! I'd like to enquire about KhilatKari.")}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-[#C9A96E] hover:text-white transition-colors"
+                className="inline-flex items-center gap-1.5 py-2.5 text-[#C9A96E] hover:text-white transition-colors"
               >
                 <MessageCircle size={15} className="text-[#25D366]" />
                 <span>WhatsApp: {BRAND.whatsappDisplay}</span>
@@ -65,7 +65,7 @@ export default function Footer() {
                 href={BRAND.instagram}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 text-[#C9A96E] hover:text-white transition-colors"
+                className="inline-flex items-center gap-1.5 py-2.5 text-[#C9A96E] hover:text-white transition-colors"
               >
                 <InstagramIcon size={14} />
                 <span>{BRAND.instagramHandle}</span>
@@ -78,14 +78,14 @@ export default function Footer() {
             <h3 className="text-xs font-semibold tracking-[0.16em] uppercase text-[#C9A96E] mb-3 md:mb-4">
               Explore Lookbook
             </h3>
-            <ul className="space-y-2.5 text-xs sm:text-sm">
+            <ul className="text-xs sm:text-sm">
               {NAV_LINKS.map((link) => (
                 <li key={link.href}>
                   <Link
                     to={link.href}
                     onMouseEnter={() => prefetchRoute(link.href)}
                     onTouchStart={() => prefetchRoute(link.href)}
-                    className="text-[#C8BBA8] hover:text-[#C9A96E] transition-colors inline-block py-0.5"
+                    className="text-[#C8BBA8] hover:text-[#C9A96E] transition-colors inline-block py-2"
                   >
                     {link.label}
                   </Link>
@@ -117,7 +117,7 @@ export default function Footer() {
               </p>
               <Link
                 to="/appointments"
-                className="inline-flex items-center gap-1.5 text-xs text-[#E8D5A8] hover:text-white transition-colors font-medium"
+                className="inline-flex items-center gap-1.5 py-2 text-xs text-[#E8D5A8] hover:text-white transition-colors font-medium"
               >
                 <Calendar size={13} />
                 <span>Schedule a Private Viewing →</span>

@@ -132,11 +132,11 @@ export default function DashboardPage() {
           </Link>
           <button
             onClick={refresh}
-            className="btn-outline border-[#3A3028] text-[#C8BBA8] hover:bg-white hover:text-[#1C1814] btn-sm flex items-center gap-1.5"
+            className="btn-outline border-[#3A3028]! text-[#C8BBA8]! hover:bg-white! hover:text-[#1C1814]! btn-sm flex items-center gap-1.5"
           >
             <RefreshCw size={14} /> Refresh
           </button>
-          <Link to="/" target="_blank" className="btn-outline border-white text-white hover:bg-white hover:text-[#1C1814] btn-sm flex items-center gap-1.5">
+          <Link to="/" target="_blank" className="btn-outline border-white! text-white! hover:bg-white! hover:text-[#1C1814]! btn-sm flex items-center gap-1.5">
             <ExternalLink size={14} /> Storefront
           </Link>
         </div>

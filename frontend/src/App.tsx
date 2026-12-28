@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, useLocation, Link } from "react-router-do
 import PublicLayout from "./layouts/PublicLayout";
 import { lazy, Suspense } from "react";
 import HomePage from "./pages/HomePage";
+import RouteMeta from "./components/RouteMeta";
 
 // Lazy-loaded public pages
 const CollectionsPage = lazy(() => import("./pages/CollectionsPage"));
@@ -58,6 +59,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <ScrollToTop />
+      <RouteMeta />
       <Suspense
         fallback={
           <div className="min-h-[60vh] flex items-center justify-center bg-[#FAF8F5]">

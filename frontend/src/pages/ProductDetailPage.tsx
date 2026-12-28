@@ -14,6 +14,8 @@ import { productsService } from "../services/products";
 import type { Product } from "../types";
 import { WHATSAPP_URL } from "../data/constants";
 import ProductCard from "../components/product/ProductCard";
+import { applyMeta } from "../components/RouteMeta";
+import { NOT_FOUND_META, productMeta } from "../data/routeMeta";
 import {
   getMediaUrl,
   getResponsiveImageProps,
@@ -114,6 +116,11 @@ export default function ProductDetailPage() {
     };
   }, [slug]);
 
+  useEffect(() => {
+    if (product) applyMeta(productMeta(product));
+    else if (error) applyMeta(NOT_FOUND_META);
+  }, [product, error]);
+
   const handleShare = () => {
     if (navigator.share) {
       navigator
@@ -180,17 +187,17 @@ export default function ProductDetailPage() {
       {/* Breadcrumbs */}
       <div className="container-main max-w-6xl mb-8">
         <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-xs uppercase tracking-widest text-[#9B8B7E]">
-          <Link to="/" className="hover:text-[#1C1814] transition-colors">
+          <Link to="/" className="py-2 hover:text-[#1C1814] transition-colors">
             Home
           </Link>
           <span aria-hidden="true">/</span>
-          <Link to="/collections" className="hover:text-[#1C1814] transition-colors">
+          <Link to="/collections" className="py-2 hover:text-[#1C1814] transition-colors">
             Collections
           </Link>
           <span aria-hidden="true">/</span>
           <Link
             to={`/collections?category=${encodeURIComponent(product.category)}`}
-            className="hover:text-[#1C1814] transition-colors"
+            className="py-2 hover:text-[#1C1814] transition-colors"
           >
             {product.category}
           </Link>
@@ -218,6 +225,7 @@ export default function ProductDetailPage() {
                       setVideoError(false);
                       setSelectedMedia({ type: "image", url: img });
                     }}
+                    aria-label={`Show photo ${idx + 1}`}
                     aria-pressed={selectedMedia.type === "image" && selectedMedia.url === img}
                     className={`relative w-16 h-22 sm:w-20 sm:h-28 flex-shrink-0 border-2 transition-all overflow-hidden cursor-pointer ${
                       selectedMedia.type === "image" && selectedMedia.url === img
@@ -248,6 +256,7 @@ export default function ProductDetailPage() {
                       setVideoError(false);
                       setSelectedMedia({ type: "video", url: vid });
                     }}
+                    aria-label={`Show video ${vIdx + 1}`}
                     aria-pressed={selectedMedia.type === "video" && selectedMedia.url === vid}
                     className={`relative w-16 h-22 sm:w-20 sm:h-28 flex-shrink-0 border-2 transition-all overflow-hidden bg-black/90 cursor-pointer group/vid ${
                       selectedMedia.type === "video" && selectedMedia.url === vid

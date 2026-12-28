@@ -1,0 +1,7 @@
+# Copy to .dev.vars for local secrets. Never commit real values.
+# In a deployed Worker these are set with `wrangler secret put`, never in wrangler.jsonc.
+# AUTH_PEPPER is created automatically by `npm run db:admin`.
+AUTH_PEPPER=
+# TURNSTILE_SECRET=
+# Only for `vite dev` on port 5173 (it proxies to the Worker):
+# ALLOWED_ORIGINS=http://localhost:5173

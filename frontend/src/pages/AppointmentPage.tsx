@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { CITIES, CATEGORIES, BRAND, WHATSAPP_URL, APPOINTMENT_PROCESS } from "../data/constants";
 import { appointmentsService } from "../services/appointments";
+import { apiErrorMessage } from "../services/api";
 import { categoriesService } from "../services/categories";
 import type { AppointmentCreate } from "../types";
 
@@ -117,8 +118,10 @@ export default function AppointmentPage() {
       } else {
         setErrorMessage(res.message || "Failed to submit request. Please try again or reach out on WhatsApp.");
       }
-    } catch {
-      setErrorMessage("A network error occurred. Please contact us directly via WhatsApp for instant booking.");
+    } catch (err) {
+      setErrorMessage(
+        apiErrorMessage(err, "A network error occurred. Please contact us directly via WhatsApp for instant booking.")
+      );
     } finally {
       setLoading(false);
     }

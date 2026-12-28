@@ -346,7 +346,7 @@ export default function HomePage() {
                   </Link>
                   <Link
                     to="/collections"
-                    className="btn-outline border-white text-white hover:bg-white hover:text-[#1C1814] py-2.5 sm:py-3.5 px-5 sm:px-6 text-xs sm:text-sm"
+                    className="btn-outline border-white! text-white! hover:bg-white! hover:text-[#1C1814]! py-2.5 sm:py-3.5 px-5 sm:px-6 text-xs sm:text-sm"
                   >
                     Explore the Collection
                   </Link>
@@ -362,7 +362,7 @@ export default function HomePage() {
                     key={i}
                     type="button"
                     onClick={() => selectSlide(i)}
-                    className="py-3 px-1 flex items-center justify-center cursor-pointer"
+                    className="min-w-6 min-h-6 py-3 px-1 flex items-center justify-center cursor-pointer"
                     aria-label={`Go to slide ${i + 1} of ${validHeroSlides.length}`}
                     aria-current={i === safeHeroIdx ? "true" : undefined}
                   >
@@ -859,14 +859,14 @@ export default function HomePage() {
                       href={safeBtn2}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="btn-outline border-white text-white hover:bg-white hover:text-[#1C1814]"
+                      className="btn-outline border-white! text-white! hover:bg-white! hover:text-[#1C1814]!"
                     >
                       {btn2Text}
                     </a>
                   ) : (
                     <Link
                       to={safeBtn2}
-                      className="btn-outline border-white text-white hover:bg-white hover:text-[#1C1814]"
+                      className="btn-outline border-white! text-white! hover:bg-white! hover:text-[#1C1814]!"
                     >
                       {btn2Text}
                     </Link>

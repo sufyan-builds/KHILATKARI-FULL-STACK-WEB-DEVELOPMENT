@@ -1,0 +1,34 @@
+﻿{
+  // LOCAL PROOF OF CONCEPT. Nothing here points at a real Cloudflare account.
+  // The D1 id / bucket name are placeholders that only work with `wrangler dev` (local simulator).
+  // Real resource ids are added in a later, approved phase.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "khilatkari",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": true,
+  "assets": {
+    "directory": "../frontend/dist",
+    "binding": "ASSETS",
+    // Let the Worker see every request except hashed build assets and static images,
+    // so it can return real 404s, per-route SEO tags and noindex on admin pages.
+    "run_worker_first": ["/*", "!/assets/*", "!/images/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "khilatkari-local",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    { "binding": "MEDIA", "bucket_name": "khilatkari-media-local" }
+  ],
+  "vars": {
+    "ENVIRONMENT": "development",
+    "SITE_URL": "http://localhost:8787",
+    "ALLOWED_ORIGINS": "",
+    "SESSION_TTL_HOURS": "12"
+  }
+}

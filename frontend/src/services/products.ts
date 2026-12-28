@@ -205,13 +205,16 @@ export const productsService = {
   },
 
   async adminUpload(files: File[]): Promise<string[]> {
-    const formData = new FormData();
-    files.forEach((file) => formData.append("files", file));
-    const res = await api.post<ApiResponse<{ urls: string[] }>>("/admin/upload", formData, {
-      headers: {
-        "Content-Type": "multipart/form-data",
-      },
-    });
-    return res.data.data?.urls || [];
+    // One raw request per file: the Worker streams it straight into storage.
+    const urls: string[] = [];
+    for (const file of files) {
+      const res = await api.post<ApiResponse<{ urls: string[] }>>("/admin/upload", file, {
+        params: { name: file.name },
+        headers: { "Content-Type": file.type || "application/octet-stream" },
+        timeout: 300000, // large videos on a slow connection
+      });
+      urls.push(...(res.data.data?.urls || []));
+    }
+    return urls;
   },
 };

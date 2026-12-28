@@ -28,12 +28,13 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
+      // The local Cloudflare Worker (cd cloudflare && npm run dev)
       '/api': {
-        target: 'http://localhost:8000',
+        target: 'http://localhost:8787',
         changeOrigin: true,
       },
-      '/uploads': {
-        target: 'http://localhost:8000',
+      '/media': {
+        target: 'http://localhost:8787',
         changeOrigin: true,
       },
     },

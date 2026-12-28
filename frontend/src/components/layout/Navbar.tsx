@@ -88,7 +88,7 @@ export default function Navbar() {
             </Link>
 
             {/* Desktop Nav */}
-            <nav aria-label="Primary navigation" className="hidden lg:flex items-center gap-8 shrink-0">
+            <nav aria-label="Primary navigation" className="hidden xl:flex items-center gap-8 shrink-0">
               {NAV_LINKS.map((link) => (
                 <NavLink
                   key={link.href}
@@ -128,7 +128,7 @@ export default function Navbar() {
                 onMouseEnter={() => prefetchRoute("/appointments")}
                 onFocus={() => prefetchRoute("/appointments")}
                 onTouchStart={() => prefetchRoute("/appointments")}
-                className="hidden lg:inline-flex items-center justify-center h-9 px-5 text-xs tracking-[0.1em] font-medium uppercase bg-[#1C1814] text-[#FAF8F5] border border-[#1C1814] hover:bg-[#C9A96E] hover:border-[#C9A96E] transition-all rounded-xs shrink-0 whitespace-nowrap shadow-xs"
+                className="hidden xl:inline-flex items-center justify-center h-9 px-5 text-xs tracking-[0.1em] font-medium uppercase bg-[#1C1814] text-[#FAF8F5] border border-[#1C1814] hover:bg-[#C9A96E] hover:border-[#C9A96E] transition-all rounded-xs shrink-0 whitespace-nowrap shadow-xs"
                 aria-label="Book Appointment"
               >
                 Book Appointment
@@ -139,7 +139,7 @@ export default function Navbar() {
                 href={WHATSAPP_URL("Hello! I'd like to enquire about KhilatKari.")}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 text-[#25D366] hover:text-[#1C1814] transition-colors shrink-0"
+                className="flex items-center justify-center w-10 h-10 text-[#25D366] hover:text-[#1C1814] transition-colors shrink-0"
                 aria-label="WhatsApp Concierge"
               >
                 <MessageCircle size={19} />
@@ -150,7 +150,7 @@ export default function Navbar() {
                 type="button"
                 id="mobile-menu-toggle"
                 onClick={() => setMenuOpen(!menuOpen)}
-                className="lg:hidden w-8 h-8 sm:w-9 sm:h-9 text-[#1C1814] flex items-center justify-center cursor-pointer shrink-0"
+                className="xl:hidden w-10 h-10 text-[#1C1814] flex items-center justify-center cursor-pointer shrink-0"
                 aria-label={menuOpen ? "Close menu" : "Open menu"}
                 aria-expanded={menuOpen}
                 aria-controls="mobile-menu"

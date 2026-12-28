@@ -18,8 +18,24 @@ export default function AdminLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [session, setSession] = useState<"checking" | "in" | "out" | "error">(() =>
+    authService.isAuthenticated() ? "in" : "checking"
+  );
+  const [logoutError, setLogoutError] = useState(false);
   const username = authService.getUsername();
-  const isAuthenticated = authService.isAuthenticated();
+
+  // After a page reload only the server knows whether the HttpOnly session cookie is still valid
+  useEffect(() => {
+    if (session !== "checking") return;
+    let cancelled = false;
+    authService
+      .restore()
+      .then((s) => !cancelled && setSession(s ? "in" : "out"))
+      .catch(() => !cancelled && setSession("error"));
+    return () => {
+      cancelled = true;
+    };
+  }, [session]);
 
   // Must call all hooks before any early return (Rules of Hooks)
   useEffect(() => {
@@ -27,13 +43,34 @@ export default function AdminLayout() {
   }, [location]);
 
   // Synchronous route guard to prevent unauthenticated layout/content flash
-  if (!isAuthenticated) {
+  if (session === "checking" || session === "error") {
+    return (
+      <div className="min-h-screen bg-[#F7F5F0] flex items-center justify-center p-6 text-center text-sm text-[#6B5B4E]">
+        {session === "checking" ? (
+          <p role="status">Checking your session...</p>
+        ) : (
+          <div role="alert">
+            <p className="mb-4">The server could not be reached. Please check your connection.</p>
+            <button type="button" className="btn-primary" onClick={() => setSession("checking")}>
+              Try again
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
+  if (session === "out") {
     return <Navigate to="/admin/login" replace state={{ from: location }} />;
   }
 
-  const handleLogout = () => {
-    authService.logout();
-    navigate("/admin/login");
+  const handleLogout = async () => {
+    setLogoutError(false);
+    try {
+      await authService.logout();
+      navigate("/admin/login");
+    } catch {
+      setLogoutError(true); // still signed in: say so instead of pretending otherwise
+    }
   };
 
   const navItems = [
@@ -46,6 +83,11 @@ export default function AdminLayout() {
 
   return (
     <div className="min-h-screen bg-[#F7F5F0] flex">
+      {logoutError && (
+        <p role="alert" className="fixed top-0 inset-x-0 z-50 bg-red-700 text-white text-center text-sm p-3">
+          Sign-out did not reach the server, so you are still signed in. Please try again.
+        </p>
+      )}
       {/* Sidebar Desktop */}
       <aside className="hidden lg:flex w-64 bg-[#1C1814] text-[#FAF8F5] flex-col justify-between p-6 border-r border-[#3A3028]">
         <div>

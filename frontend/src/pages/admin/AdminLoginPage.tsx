@@ -2,26 +2,22 @@ import { useState, useEffect } from "react";
 import { useNavigate, useLocation, Link } from "react-router-dom";
 import { Lock, User, ArrowRight, AlertCircle, WifiOff, ShieldX, ServerCrash } from "lucide-react";
 import { authService } from "../../services/auth";
-import api from "../../services/api";
 import axios from "axios";
 
 export default function AdminLoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const [username, setUsername] = useState("sufian");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const [warmingUp, setWarmingUp] = useState(false);
   const [error, setError] = useState("");
   const [errorType, setErrorType] = useState<"connection" | "auth" | "server" | "unknown" | "">("");
 
   useEffect(() => {
-    if (authService.isAuthenticated()) {
-      navigate("/admin", { replace: true });
-      return;
-    }
-    // Proactively ping health endpoint to wake Render if idle
-    api.get("/health").catch(() => {});
+    authService
+      .restore()
+      .then((s) => s && navigate("/admin", { replace: true }))
+      .catch(() => {}); // the form below still works and reports its own errors
   }, [navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -36,9 +32,6 @@ export default function AdminLoginPage() {
     }
 
     setLoading(true);
-    const warmupTimer = setTimeout(() => {
-      setWarmingUp(true);
-    }, 2500);
 
     try {
       const res = await authService.login({ username, password });
@@ -59,7 +52,7 @@ export default function AdminLoginPage() {
           // Network failure — backend unreachable or cold start timeout
           setErrorType("connection");
           setError(
-            "Cannot reach the backend server. Render may be waking up from sleep (~30s). Please wait a moment and try again."
+            "Cannot reach the server. Please check your connection and try again."
           );
         } else if (status === 401 || status === 403) {
           // Authentication / authorization failure
@@ -88,8 +81,6 @@ export default function AdminLoginPage() {
         setError("An unexpected network error occurred. Please check your connection.");
       }
     } finally {
-      clearTimeout(warmupTimer);
-      setWarmingUp(false);
       setLoading(false);
     }
   };
@@ -138,6 +129,7 @@ export default function AdminLoginPage() {
         {/* Error Alert */}
         {error && (
           <div
+            role="alert"
             className={`mb-6 p-4 text-xs flex items-start gap-2 border-l-2 ${
               errorType === "connection"
                 ? "bg-orange-50 border-orange-500 text-orange-700"
@@ -175,6 +167,7 @@ export default function AdminLoginPage() {
               <input
                 id="admin-username"
                 type="text"
+                autoComplete="username"
                 required
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
@@ -198,6 +191,7 @@ export default function AdminLoginPage() {
               <input
                 id="admin-password"
                 type="password"
+                autoComplete="current-password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -213,7 +207,7 @@ export default function AdminLoginPage() {
             className="btn-primary w-full py-3.5 text-center flex items-center justify-center gap-2 mt-6 cursor-pointer"
           >
             {loading ? (
-              <span>{warmingUp ? "Waking up server (Render)..." : "Authenticating..."}</span>
+              <span>Authenticating...</span>
             ) : (
               <>
                 <span>Sign In to Dashboard</span>

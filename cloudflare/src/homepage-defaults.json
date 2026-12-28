@@ -1,0 +1,38 @@
+{
+  "heroSlides": [
+    { "id": "hero-1", "mediaType": "image", "imageUrl": "", "videoUrl": null, "posterUrl": null, "zoom": 1, "posX": 50, "posY": 15,
+      "title": "Private Luxury Traditional Wear", "subtitle": "Handcrafted South Asian pieces presented through private appointments." }
+  ],
+  "experienceImage": { "id": "exp-1", "mediaType": "image", "imageUrl": "", "videoUrl": null, "posterUrl": null, "zoom": 1, "posX": 50, "posY": 15, "title": "The Private Viewing Experience" },
+  "galleryStrip": [],
+  "statementSection": {
+    "backgroundImage": { "id": "stmt-bg", "mediaType": "image", "imageUrl": "", "zoom": 1, "posX": 50, "posY": 0 },
+    "headlineMain": "Discover Your Next",
+    "headlineItalic": "Statement Piece.",
+    "bodyText": "Request a private appointment to experience our hand-crafted bridal, Chikankari, and luxury formal collections in the comfort of your own home.",
+    "button1Text": "Book a Private Appointment",
+    "button1Link": "/appointments",
+    "button2Text": "Chat on WhatsApp",
+    "button2Link": ""
+  },
+  "aboutPage": {
+    "heroHeadlineMain": "A Celebration of Authentic",
+    "heroHeadlineItalic": "South Asian Heritage",
+    "heroIntroText": "KhilatKari was born out of a profound admiration for the timeless artistry of subcontinental needlework, reimagined for the contemporary woman through an exclusive in-home experience.",
+    "philosophyHeadline": "Why We Operate Exclusively by Appointment",
+    "philosophyPara1": "In an age of mass-produced, fast-fashion retail, true luxury has become rare. Browsing crowded store racks with hurried sales staff cannot do justice to a bridal ensemble adorned with months of delicate hand-embroidery.",
+    "philosophyPara2": "At KhilatKari, we replaced the conventional store with an intimate, private home viewing model. You and your family review our curated collections within the quiet comfort of your own living room across Lahore, Islamabad, Rawalpindi, and Peshawar.",
+    "philosophyPara3": "You feel the weight of pure chiffon, inspect the gleam of genuine metal Kamdani threads, and drape shawls under warm home lighting before making any decision.",
+    "ctaHeadline": "Experience the Collection Firsthand",
+    "ctaBodyText": "Request your private appointment today and discover handcrafted luxury in the comfort of your own home.",
+    "collageImage1": { "id": "about-col-1", "mediaType": "image", "imageUrl": "", "zoom": 1, "posX": 50, "posY": 0 },
+    "collageImage2": { "id": "about-col-2", "mediaType": "image", "imageUrl": "", "zoom": 1, "posX": 50, "posY": 0 },
+    "collageImage3": { "id": "about-col-3", "mediaType": "image", "imageUrl": "", "zoom": 1, "posX": 50, "posY": 0 },
+    "collageImage4": { "id": "about-col-4", "mediaType": "image", "imageUrl": "", "zoom": 1, "posX": 50, "posY": 0 }
+  },
+  "collectionsPage": {
+    "label": "Private Lookbook",
+    "heading": "The Collection",
+    "description": "Each piece is handcrafted and available for private viewing at your home. Browse, explore, then book an appointment to see them in person."
+  }
+}
