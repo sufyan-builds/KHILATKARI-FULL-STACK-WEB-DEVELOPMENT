@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -35,16 +36,23 @@ UPLOADS_DIR = Path(__file__).resolve().parent.parent / "uploads"
 UPLOADS_DIR.mkdir(parents=True, exist_ok=True)
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    # Startup
+async def prepare_database() -> None:
+    """Ensure indexes and baseline categories exist."""
     try:
         await create_indexes()
         await category_service.ensure_baseline_categories()
     except Exception as e:
         logger.warning("Startup setup deferred: %s", sanitize_log_message(str(e)))
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # Runs in the background so a slow or unreachable database cannot delay the
+    # moment the server starts accepting requests.
+    setup = asyncio.create_task(prepare_database())
     yield
-    # Shutdown (Motor client cleanup is automatic)
+    setup.cancel()
+    # Motor client cleanup is automatic
 
 
 app = FastAPI(

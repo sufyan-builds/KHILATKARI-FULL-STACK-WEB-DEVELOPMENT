@@ -1,3 +1,4 @@
+import asyncio
 import os
 import re
 import uuid
@@ -204,7 +205,10 @@ async def save_upload_stream(file: UploadFile) -> Tuple[bool, str, str]:
             resource_type = "video" if is_video else "image"
             public_id = Path(safe_name).stem
             try:
-                res = cloudinary.uploader.upload(
+                # The SDK call blocks, so it runs in a thread. Otherwise every other
+                # visitor's request would wait until this upload finished.
+                res = await asyncio.to_thread(
+                    cloudinary.uploader.upload,
                     str(temp_path),
                     resource_type=resource_type,
                     folder="ms_fashions",

@@ -1,5 +1,6 @@
 import api from "./api";
 import type { ApiResponse, Product, ProductsResponse, CollectionSummary } from "../types";
+import { snapshotProduct, snapshotProducts } from "../data/snapshot";
 
 const STORAGE_KEY_FEATURED = "khilatkari_cached_featured_products";
 const STORAGE_KEY_COLLECTIONS_DEFAULT = "khilatkari_cached_collections_default";
@@ -71,7 +72,7 @@ export const productsService = {
         }
       } catch {}
     }
-    return null;
+    return snapshotProducts(params);
   },
 
   getCachedBySlug(slug: string): Product | null {
@@ -100,7 +101,7 @@ export const productsService = {
         }
       } catch {}
     }
-    return null;
+    return snapshotProduct(slug);
   },
 
   async getAll(params?: {
@@ -211,6 +212,8 @@ export const productsService = {
       headers: {
         "Content-Type": "multipart/form-data",
       },
+      // A 50 MB video takes longer than the default 60 s on many connections
+      timeout: 600000,
     });
     return res.data.data?.urls || [];
   },

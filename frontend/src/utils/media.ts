@@ -179,8 +179,10 @@ const PRESET_CONFIG: Record<
   ResponsiveMediaPreset,
   { widths: readonly number[]; defaultWidth: number; sizes: string }
 > = {
-  hero: { widths: [480, 800, 1200], defaultWidth: 1200, sizes: "100vw" },
-  statement: { widths: [480, 800, 1200], defaultWidth: 1200, sizes: "100vw" },
+  // On phones 60vw selects the 800px file on 3x screens (about 2x density) instead of
+  // the 1200px one, roughly halving the largest download on mobile connections.
+  hero: { widths: [480, 800, 1200], defaultWidth: 1200, sizes: "(max-width: 640px) 60vw, 100vw" },
+  statement: { widths: [480, 800, 1200], defaultWidth: 1200, sizes: "(max-width: 640px) 60vw, 100vw" },
   card: {
     widths: [480, 800],
     defaultWidth: 480,
@@ -209,7 +211,7 @@ const PRESET_CONFIG: Record<
   detail: {
     widths: [480, 800, 1200],
     defaultWidth: 800,
-    sizes: "(max-width: 1024px) 100vw, 55vw",
+    sizes: "(max-width: 640px) 60vw, (max-width: 1024px) 100vw, 55vw",
   },
   thumb: { widths: [160], defaultWidth: 160, sizes: "80px" },
 };

@@ -1,3 +1,5 @@
+import asyncio
+
 from app.database import get_admins_collection
 from app.utils.security import verify_password, hash_password
 from app.config import settings
@@ -9,11 +11,11 @@ async def authenticate_admin(username: str, password: str) -> bool:
     admin = await col.find_one({"username": username})
 
     if admin:
-        return verify_password(password, admin["passwordHash"])
+        return await asyncio.to_thread(verify_password, password, admin["passwordHash"])
 
     # Fallback: compare with env-configured admin (for first login before seeding)
     if username == settings.admin_username and settings.admin_password_hash:
-        return verify_password(password, settings.admin_password_hash)
+        return await asyncio.to_thread(verify_password, password, settings.admin_password_hash)
 
     return False
 

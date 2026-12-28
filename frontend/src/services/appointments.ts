@@ -3,7 +3,10 @@ import type { ApiResponse, Appointment, AppointmentCreate, AppointmentsResponse 
 
 export const appointmentsService = {
   async submit(data: AppointmentCreate): Promise<ApiResponse<Appointment>> {
-    const res = await api.post("/appointments", data);
+    const res = await api.post("/appointments", data, {
+      // Never retried automatically, so allow for a backend that is still starting
+      timeout: 120000,
+    });
     return res.data;
   },
 

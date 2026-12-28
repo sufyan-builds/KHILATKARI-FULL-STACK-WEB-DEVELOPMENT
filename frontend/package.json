@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "snapshot": "node scripts/update-snapshot.mjs",
+    "prebuild": "node scripts/update-snapshot.mjs --auto",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview"

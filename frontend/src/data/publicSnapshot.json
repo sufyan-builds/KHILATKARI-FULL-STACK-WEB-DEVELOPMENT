@@ -1,0 +1,433 @@
+{
+  "generatedAt": "2026-12-28T07:52:02.354Z",
+  "homepage": {
+    "heroSlides": [
+      {
+        "id": "hero-1789649398460",
+        "mediaType": "image",
+        "imageUrl": "https://res.cloudinary.com/iv29blwq/image/upload/v1791391510/ms_fashions/screenshot_20251105_170619_instagram-0fafd9b75e.jpg",
+        "zoom": 1,
+        "posX": 51,
+        "posY": 32,
+        "title": "The Art of Golden Mukesh",
+        "subtitle": "A bridal-inspired statement in pure chiffon, adorned with intricate golden button Mukesh craft.smanship for an effortlessly regal look"
+      },
+      {
+        "id": "hero-1789712848753",
+        "mediaType": "image",
+        "imageUrl": "https://res.cloudinary.com/iv29blwq/image/upload/v1791391824/ms_fashions/whatsapp-image-2026-09-15-at-4-36-30-pm-0ef4664601.jpg",
+        "zoom": 1,
+        "posX": 49,
+        "posY": 26,
+        "title": "Six Months of Artistry. A Lifetime of Elegance.",
+        "subtitle": "An exquisite antique-metal Mukesh saree, brought to life through painstaking handcraftsmanship and intricate detailing that celebrates the beauty of true luxury."
+      },
+      {
+        "id": "hero-1789712878469",
+        "mediaType": "image",
+        "imageUrl": "https://res.cloudinary.com/iv29blwq/image/upload/v1792347495/ms_fashions/models/model-34-whatsapp-image-2026-09-16-at-10-21-11-pm.jpg",
+        "zoom": 1,
+        "posX": 12,
+        "posY": 18,
+        "title": "Silver Elegance, Woven by Hand",
+        "subtitle": "Delicate silver Mukesh embellishments meet the graceful flow of pure chiffon in a creation that reflects the precision, patience, and beauty of traditional artistry."
+      },
+      {
+        "id": "hero-1789712921393",
+        "mediaType": "image",
+        "imageUrl": "https://res.cloudinary.com/iv29blwq/image/upload/v1791391506/ms_fashions/img-20251116-wa0018-7b960ab263.jpg",
+        "zoom": 1,
+        "posX": 50,
+        "posY": 41,
+        "title": "Luxury Is in Every Detail",
+        "subtitle": "Every delicate embellishment begins with a skilled hand, transforming fabric into a work of art through patience, precision, and generations of traditional craftsmanship."
+      },
+      {
+        "id": "hero-1789712934249",
+        "mediaType": "image",
+        "imageUrl": "https://res.cloudinary.com/iv29blwq/image/upload/v1792263631/ms_fashions/models/model-15-screenshot_20260719_141656_instagram.jpg",
+        "zoom": 1,
+        "posX": 22,
+        "posY": 27,
+        "title": "Gold Mukesh That Commands Attention— Banarasi-Inspired",
+        "subtitle": "A striking Banarasi-inspired saree featuring rich golden button Mukesh detailing, designed to make a statement through texture, traditional artistry, and unmistakable elegance."
+      },
+      {
+        "id": "hero-1789712953593",
+        "mediaType": "video",
+        "imageUrl": "https://res.cloudinary.com/iv29blwq/image/upload/v1791391545/ms_fashions/screenshot_20251105_170734_instagram--1-6039ee1c22.jpg",
+        "videoUrl": "https://res.cloudinary.com/iv29blwq/video/upload/v1792310808/ms_fashions/video-mp4-54efd01ef0.mp4",
+        "zoom": 1,
+        "posX": 25,
+        "posY": 47,
+        "title": "The Mukesh Craft",
+        "subtitle": "Watch skilled hands bring Mukesh to life, one intricate detail at a time. A tribute to the dedication and craftsmanship woven into every exceptional creation."
+      }
+    ],
+    "experienceImage": {
+      "id": "exp-1",
+      "mediaType": "image",
+      "imageUrl": "https://res.cloudinary.com/iv29blwq/image/upload/v1791391829/ms_fashions/whatsapp-image-2026-09-15-at-4-36-31-pm--322253409e.jpg",
+      "videoUrl": null,
+      "posterUrl": null,
+      "zoom": 1,
+      "posX": 50,
+      "posY": 33,
+      "title": "The Private Viewing Experience"
+    },
+    "galleryStrip": [
+      {
+        "id": "gallery-1789732793005",
+        "mediaType": "image",
+        "imageUrl": "https://res.cloudinary.com/iv29blwq/image/upload/v1791391885/ms_fashions/whatsapp-image-2026-09-16-at-10-21-12-pm-4549249982.jpg",
+        "zoom": 1,
+        "posX": 53,
+        "posY": 42
+      },
+      {
+        "id": "gallery-1789732826548",
+        "mediaType": "image",
+        "imageUrl": "https://res.cloudinary.com/iv29blwq/image/upload/v1791391549/ms_fashions/screenshot_20251105_171122_instagram-106ddd60c0.jpg",
+        "zoom": 1,
+        "posX": 50,
+        "posY": 20
+      },
+      {
+        "id": "gallery-1789732846203",
+        "mediaType": "image",
+        "imageUrl": "https://res.cloudinary.com/iv29blwq/image/upload/v1792347496/ms_fashions/models/model-35-whatsapp-image-2026-09-16-at-10-21-12-pm-1.jpg",
+        "zoom": 1,
+        "posX": 49,
+        "posY": 40
+      },
+      {
+        "id": "gallery-1789732946421",
+        "mediaType": "image",
+        "imageUrl": "https://res.cloudinary.com/iv29blwq/image/upload/v1791391548/ms_fashions/screenshot_20251105_170746_instagram-e0b502e398.jpg",
+        "zoom": 1,
+        "posX": 50,
+        "posY": 20
+      },
+      {
+        "id": "gallery-1789732984183",
+        "mediaType": "image",
+        "imageUrl": "https://res.cloudinary.com/iv29blwq/image/upload/v1791391871/ms_fashions/whatsapp-image-2026-09-15-at-4-36-35-pm-f0d69c848a.jpg",
+        "zoom": 1,
+        "posX": 50,
+        "posY": 20
+      }
+    ],
+    "statementSection": {
+      "backgroundImage": {
+        "id": "stmt-bg",
+        "mediaType": "image",
+        "imageUrl": "https://res.cloudinary.com/iv29blwq/image/upload/v1792939175/ms_fashions/whatsapp-image-2026-09-16-at-10-21-12-pm-8a835a5018.jpg",
+        "zoom": 1,
+        "posX": 50,
+        "posY": 9
+      },
+      "headlineMain": "Discover Your Next",
+      "headlineItalic": "Statement Piece.",
+      "bodyText": "Request a private appointment to experience our hand-crafted bridal, Chikankari, and luxury formal collections in the comfort of your own home.",
+      "button1Text": "Book a Private Appointment",
+      "button1Link": "/appointments",
+      "button2Text": "Chat on WhatsApp",
+      "button2Link": ""
+    },
+    "aboutPage": {
+      "heroHeadlineMain": "A Celebration of Authentic",
+      "heroHeadlineItalic": "South Asian Heritage",
+      "heroIntroText": "KhilatKari was born out of a profound admiration for the timeless artistry of South Asian handcrafts, reimagined for the contemporary woman through an exclusive in-home experience.",
+      "philosophyHeadline": "Why We Operate Exclusively by Appointment",
+      "philosophyPara1": "In an age of mass-produced, fast-fashion retail, true luxury has become rare. Browsing crowded store racks with hurried sales staff cannot do justice to a bridal ensemble adorned with months of delicate hand-embroidery.",
+      "philosophyPara2": "At KhilatKari, we replaced the conventional store with an intimate, private home viewing model. You and your family review our curated collections within the quiet comfort of your own living room across Lahore, Islamabad, Rawalpindi, and Peshawar.",
+      "philosophyPara3": "You feel the weight of pure chiffon, inspect the gleam of genuine metal Kamdani threads, and drape shawls under warm home lighting before making any decision.",
+      "ctaHeadline": "Experience the Collection Firsthand",
+      "ctaBodyText": "Request your private appointment today and discover handcrafted luxury in the comfort of your own home.",
+      "collageImage1": {
+        "id": "about-col-1",
+        "mediaType": "image",
+        "imageUrl": "https://res.cloudinary.com/iv29blwq/image/upload/v1791391867/ms_fashions/whatsapp-image-2026-09-15-at-4-36-34-pm-0e343c6b5e.jpg",
+        "zoom": 1,
+        "posX": 50,
+        "posY": 0
+      },
+      "collageImage2": {
+        "id": "about-col-2",
+        "mediaType": "image",
+        "imageUrl": "https://res.cloudinary.com/iv29blwq/image/upload/v1792939208/ms_fashions/screenshot_20260719_141607_instagram-2b63948073.jpg",
+        "zoom": 1.05,
+        "posX": 67,
+        "posY": 2
+      },
+      "collageImage3": {
+        "id": "about-col-3",
+        "mediaType": "image",
+        "imageUrl": "https://res.cloudinary.com/iv29blwq/image/upload/v1792939236/ms_fashions/screenshot_20260719_141645_instagram-b5554be515.jpg",
+        "zoom": 1,
+        "posX": 50,
+        "posY": 18
+      },
+      "collageImage4": {
+        "id": "about-col-4",
+        "mediaType": "image",
+        "imageUrl": "https://res.cloudinary.com/iv29blwq/image/upload/v1791391857/ms_fashions/whatsapp-image-2026-09-15-at-4-36-32-pm-3aad42d659.jpg",
+        "zoom": 1,
+        "posX": 50,
+        "posY": 39
+      }
+    },
+    "collectionsPage": {
+      "label": "Private Lookbook",
+      "heading": "The Collection",
+      "description": "Each piece is handcrafted and available for private viewing at your home. Browse, explore, then book an appointment to see them in person."
+    },
+    "updatedAt": "2026-10-25T14:41:04.584522+00:00"
+  },
+  "categories": [
+    {
+      "name": "Chikankari",
+      "slug": "chikankari",
+      "coverImage": "/images/models/model-1.jpg",
+      "description": "Delicate thread embroidery on chiffon",
+      "homepageDescription": "Delicate thread embroidery on chiffon",
+      "imagePosition": {
+        "zoom": 1,
+        "posX": 50,
+        "posY": 0
+      },
+      "featuredOnHomepage": false,
+      "homepageOrder": 1,
+      "displayOrder": 1,
+      "isActive": true,
+      "createdAt": "2026-09-17T08:15:51.794000",
+      "updatedAt": "2026-09-17T08:34:05.607000",
+      "id": "6aaba1b7feb5e924d63918d4",
+      "productCount": 0
+    },
+    {
+      "name": "Kamdani",
+      "slug": "kamdani",
+      "coverImage": "/images/models/model-4.jpg",
+      "description": "Shimmering metal thread work",
+      "homepageDescription": "Shimmering metal thread work",
+      "imagePosition": {
+        "zoom": 1,
+        "posX": 50,
+        "posY": 25
+      },
+      "featuredOnHomepage": true,
+      "homepageOrder": 2,
+      "displayOrder": 2,
+      "isActive": true,
+      "createdAt": "2026-09-17T08:15:51.794000",
+      "updatedAt": "2026-09-17T08:23:59.938000",
+      "id": "6aaba1b7feb5e924d63918d5",
+      "productCount": 2
+    },
+    {
+      "name": "Gota & Mukesh",
+      "slug": "gota-mukesh",
+      "coverImage": "/images/models/model-6.jpg",
+      "description": "Ornate gold ribbon embellishment",
+      "homepageDescription": "Ornate gold ribbon embellishment",
+      "imagePosition": {
+        "zoom": 1,
+        "posX": 50,
+        "posY": 0
+      },
+      "featuredOnHomepage": true,
+      "homepageOrder": 3,
+      "displayOrder": 3,
+      "isActive": true,
+      "createdAt": "2026-09-17T08:15:51.794000",
+      "updatedAt": "2026-10-19T15:07:11.113000",
+      "id": "6aaba1b7feb5e924d63918d6",
+      "productCount": 0
+    },
+    {
+      "name": "Kashmiri Shawls",
+      "slug": "kashmiri-shawls",
+      "coverImage": "/images/models/model-7.jpg",
+      "description": "Authentic Pashmina craftsmanship",
+      "homepageDescription": "Authentic Pashmina craftsmanship",
+      "imagePosition": {
+        "zoom": 1,
+        "posX": 50,
+        "posY": 0
+      },
+      "featuredOnHomepage": false,
+      "homepageOrder": 4,
+      "displayOrder": 4,
+      "isActive": true,
+      "createdAt": "2026-09-17T08:15:51.794000",
+      "updatedAt": "2026-09-17T08:34:10.254000",
+      "id": "6aaba1b7feb5e924d63918d7",
+      "productCount": 0
+    },
+    {
+      "name": "Bridal Wear",
+      "slug": "bridal-wear",
+      "coverImage": "/images/models/model-9.jpg",
+      "description": "Bespoke bridal ensembles",
+      "homepageDescription": "Bespoke bridal ensembles",
+      "imagePosition": {
+        "zoom": 1,
+        "posX": 50,
+        "posY": 0
+      },
+      "featuredOnHomepage": true,
+      "homepageOrder": 5,
+      "displayOrder": 5,
+      "isActive": true,
+      "createdAt": "2026-09-17T08:15:51.794000",
+      "updatedAt": "2026-09-17T08:15:51.794000",
+      "id": "6aaba1b7feb5e924d63918d8",
+      "productCount": 0
+    },
+    {
+      "name": "Traditional Wear",
+      "slug": "traditional-wear",
+      "coverImage": "/images/models/model-10.jpg",
+      "description": "Classic South Asian silhouettes and timeless needlework",
+      "homepageDescription": "Classic South Asian silhouettes and timeless needlework",
+      "imagePosition": {
+        "zoom": 1,
+        "posX": 50,
+        "posY": 0
+      },
+      "featuredOnHomepage": false,
+      "homepageOrder": 6,
+      "displayOrder": 6,
+      "isActive": true,
+      "createdAt": "2026-09-17T08:15:51.794000",
+      "updatedAt": "2026-09-17T08:34:34.343000",
+      "id": "6aaba1b7feb5e924d63918d9",
+      "productCount": 0
+    }
+  ],
+  "homepageCategories": [
+    {
+      "name": "Kamdani",
+      "slug": "kamdani",
+      "coverImage": "/images/models/model-4.jpg",
+      "description": "Shimmering metal thread work",
+      "homepageDescription": "Shimmering metal thread work",
+      "imagePosition": {
+        "zoom": 1,
+        "posX": 50,
+        "posY": 25
+      },
+      "featuredOnHomepage": true,
+      "homepageOrder": 2,
+      "displayOrder": 2,
+      "isActive": true,
+      "createdAt": "2026-09-17T08:15:51.794000",
+      "updatedAt": "2026-09-17T08:23:59.938000",
+      "id": "6aaba1b7feb5e924d63918d5",
+      "productCount": 2
+    },
+    {
+      "name": "Gota & Mukesh",
+      "slug": "gota-mukesh",
+      "coverImage": "/images/models/model-6.jpg",
+      "description": "Ornate gold ribbon embellishment",
+      "homepageDescription": "Ornate gold ribbon embellishment",
+      "imagePosition": {
+        "zoom": 1,
+        "posX": 50,
+        "posY": 0
+      },
+      "featuredOnHomepage": true,
+      "homepageOrder": 3,
+      "displayOrder": 3,
+      "isActive": true,
+      "createdAt": "2026-09-17T08:15:51.794000",
+      "updatedAt": "2026-10-19T15:07:11.113000",
+      "id": "6aaba1b7feb5e924d63918d6",
+      "productCount": 0
+    },
+    {
+      "name": "Bridal Wear",
+      "slug": "bridal-wear",
+      "coverImage": "/images/models/model-9.jpg",
+      "description": "Bespoke bridal ensembles",
+      "homepageDescription": "Bespoke bridal ensembles",
+      "imagePosition": {
+        "zoom": 1,
+        "posX": 50,
+        "posY": 0
+      },
+      "featuredOnHomepage": true,
+      "homepageOrder": 5,
+      "displayOrder": 5,
+      "isActive": true,
+      "createdAt": "2026-09-17T08:15:51.794000",
+      "updatedAt": "2026-09-17T08:15:51.794000",
+      "id": "6aaba1b7feb5e924d63918d8",
+      "productCount": 0
+    }
+  ],
+  "products": [
+    {
+      "name": "Original Pure Chiffon Saree, adorned with gold Mukesh",
+      "category": "Kamdani",
+      "description": "Presenting our Handcrafted Original Pure Chiffon (Dull China Crinckle) Saree, adorned with gold Mukesh embroidery - a timeless expression of luxury, grace, and herritage. \nEach fold shimmers with artisery, each detail crafted by hand.\nWorn beautifully by Alina Amir, this exclusive saree celebrated the woman who adores sophisticated glamour and timeless beauty.",
+      "price": null,
+      "priceDisplayMode": "price_on_request",
+      "fabric": "Pure Chiffon",
+      "craftsmanship": "Mukesh work",
+      "color": "White-dyeable",
+      "occasion": null,
+      "sizes": [
+        "Free Size",
+        "Custom Stitching"
+      ],
+      "images": [
+        "https://res.cloudinary.com/iv29blwq/image/upload/v1791391510/ms_fashions/screenshot_20251105_170619_instagram-0fafd9b75e.jpg",
+        "https://res.cloudinary.com/iv29blwq/image/upload/v1791391532/ms_fashions/screenshot_20251105_170647_instagram-d84b3744b7.jpg",
+        "https://res.cloudinary.com/iv29blwq/image/upload/v1791391539/ms_fashions/screenshot_20251105_170703_instagram-5cad1d6113.jpg",
+        "https://res.cloudinary.com/iv29blwq/image/upload/v1791391534/ms_fashions/screenshot_20251105_170655_instagram-2b51e41ed0.jpg",
+        "https://res.cloudinary.com/iv29blwq/image/upload/v1791391545/ms_fashions/screenshot_20251105_170734_instagram--1-6039ee1c22.jpg"
+      ],
+      "videos": [
+        "https://res.cloudinary.com/iv29blwq/video/upload/v1791391923/ms_fashions/%C3%A2__where-elegance-meets-craftsmanship-%C3%A2_-bc5dcaf289.mp4"
+      ],
+      "featured": true,
+      "available": true,
+      "availability": "Available",
+      "slug": "original-pure-chiffon-saree-adorned-with-gold-mukesh",
+      "createdAt": "2026-09-17T09:23:01.575000",
+      "updatedAt": "2026-09-18T06:44:39.428000",
+      "id": "6aabb17528387793d42fefd9"
+    },
+    {
+      "name": "Elegant Handcrafted Indian Antique Metal Mukesh Saree",
+      "category": "Kamdani",
+      "description": "An exquisite Indian antique-inspired saree crafted in pure chiffon, featuring intricate hand embroidery and traditional metal Mukesh work in a rich antique-gold finish. The delicate detailing catches the light beautifully while the fluid chiffon drape creates an elegant, graceful silhouette.\n\nA statement piece for refined festive dressing, formal occasions, intimate celebrations, and collectors of distinctive Indian craftsmanship. Each detail reflects the artistry and character of traditional hand-finished embroidery.",
+      "price": null,
+      "priceDisplayMode": "price_on_request",
+      "fabric": "80g Pure Chiffon",
+      "craftsmanship": "Hand Embroidery, Antique Metal Mukesh & Traditional Indian Embroidery",
+      "color": "White-dyeable",
+      "occasion": null,
+      "sizes": [
+        "Free Size",
+        "Custom Stitching"
+      ],
+      "images": [
+        "https://res.cloudinary.com/iv29blwq/image/upload/v1791391824/ms_fashions/whatsapp-image-2026-09-15-at-4-36-30-pm-0ef4664601.jpg",
+        "https://res.cloudinary.com/iv29blwq/image/upload/v1791391819/ms_fashions/whatsapp-image-2026-09-15-at-4-36-30-pm--8a4b849a6b.jpg"
+      ],
+      "videos": [],
+      "featured": true,
+      "available": true,
+      "availability": "Available",
+      "slug": "elegant-handcrafted-indian-antique-metal-mukesh-saree",
+      "createdAt": "2026-09-17T08:41:18.050000",
+      "updatedAt": "2026-09-18T06:44:41.440000",
+      "id": "6aaba7ae28387793d42fefd8"
+    }
+  ],
+  "totalProducts": 2
+}

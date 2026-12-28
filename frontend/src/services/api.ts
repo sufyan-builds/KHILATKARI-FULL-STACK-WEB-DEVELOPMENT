@@ -25,7 +25,7 @@ export const baseURL = computeBaseUrl();
 
 const api = axios.create({
   baseURL,
-  timeout: 60000, // 60s timeout accommodates Render cold-start spin-ups
+  timeout: 60000,
   headers: {
     "Content-Type": "application/json",
   },
@@ -40,11 +40,18 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
-// Retry failed reads. A sleeping backend can take longer to start than one
-// request timeout, and a first-time visitor has no cached content to fall back on.
+// Reads use a short timeout and several attempts, so one lost or stalled request
+// does not hold a page for a minute. Four attempts span about 110 seconds, longer
+// than the slowest backend start measured (68 seconds).
 // Only GET is retried, so a submission can never be sent twice.
-const MAX_GET_RETRIES = 2;
+const GET_TIMEOUT_MS = 25000;
+const MAX_GET_RETRIES = 3;
 const RETRYABLE_STATUS = new Set([502, 503, 504]);
+
+api.interceptors.request.use((config) => {
+  if (config.method?.toLowerCase() === "get") config.timeout = GET_TIMEOUT_MS;
+  return config;
+});
 
 type RetryConfig = InternalAxiosRequestConfig & { retryCount?: number };
 

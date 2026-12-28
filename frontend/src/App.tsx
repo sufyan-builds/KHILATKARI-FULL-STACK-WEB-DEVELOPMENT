@@ -1,25 +1,27 @@
 import { useEffect } from "react";
 import { BrowserRouter, Routes, Route, useLocation, Link } from "react-router-dom";
 import PublicLayout from "./layouts/PublicLayout";
-import { lazy, Suspense } from "react";
+import { Suspense } from "react";
+import { lazyPage } from "./utils/lazyPage";
+import ErrorBoundary from "./components/ui/ErrorBoundary";
 import HomePage from "./pages/HomePage";
 
 // Lazy-loaded public pages
-const CollectionsPage = lazy(() => import("./pages/CollectionsPage"));
-const ProductDetailPage = lazy(() => import("./pages/ProductDetailPage"));
-const AppointmentPage = lazy(() => import("./pages/AppointmentPage"));
-const AboutPage = lazy(() => import("./pages/AboutPage"));
-const ContactPage = lazy(() => import("./pages/ContactPage"));
+const CollectionsPage = lazyPage(() => import("./pages/CollectionsPage"));
+const ProductDetailPage = lazyPage(() => import("./pages/ProductDetailPage"));
+const AppointmentPage = lazyPage(() => import("./pages/AppointmentPage"));
+const AboutPage = lazyPage(() => import("./pages/AboutPage"));
+const ContactPage = lazyPage(() => import("./pages/ContactPage"));
 
 // Lazy-loaded Admin imports
-const AdminLayout = lazy(() => import("./layouts/AdminLayout"));
-const AdminLoginPage = lazy(() => import("./pages/admin/AdminLoginPage"));
-const DashboardPage = lazy(() => import("./pages/admin/DashboardPage"));
-const ProductsAdminPage = lazy(() => import("./pages/admin/ProductsAdminPage"));
-const AddEditProductPage = lazy(() => import("./pages/admin/AddEditProductPage"));
-const AppointmentsAdminPage = lazy(() => import("./pages/admin/AppointmentsAdminPage"));
-const VisualsAdminPage = lazy(() => import("./pages/admin/VisualsAdminPage"));
-const CategoriesAdminPage = lazy(() => import("./pages/admin/CategoriesAdminPage"));
+const AdminLayout = lazyPage(() => import("./layouts/AdminLayout"));
+const AdminLoginPage = lazyPage(() => import("./pages/admin/AdminLoginPage"));
+const DashboardPage = lazyPage(() => import("./pages/admin/DashboardPage"));
+const ProductsAdminPage = lazyPage(() => import("./pages/admin/ProductsAdminPage"));
+const AddEditProductPage = lazyPage(() => import("./pages/admin/AddEditProductPage"));
+const AppointmentsAdminPage = lazyPage(() => import("./pages/admin/AppointmentsAdminPage"));
+const VisualsAdminPage = lazyPage(() => import("./pages/admin/VisualsAdminPage"));
+const CategoriesAdminPage = lazyPage(() => import("./pages/admin/CategoriesAdminPage"));
 
 // Scroll to top helper on navigation
 function ScrollToTop() {
@@ -58,6 +60,7 @@ export default function App() {
   return (
     <BrowserRouter>
       <ScrollToTop />
+      <ErrorBoundary>
       <Suspense
         fallback={
           <div className="min-h-[60vh] flex items-center justify-center bg-[#FAF8F5]">
@@ -92,6 +95,7 @@ export default function App() {
           </Route>
         </Routes>
       </Suspense>
+      </ErrorBoundary>
     </BrowserRouter>
   );
 }

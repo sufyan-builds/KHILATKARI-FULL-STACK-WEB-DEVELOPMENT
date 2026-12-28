@@ -12,6 +12,7 @@ import {
   sanitizeLinkUrl,
 } from "../utils/media";
 import type { Product, Category } from "../types";
+import { snapshotProducts } from "../data/snapshot";
 import ProductCard from "../components/product/ProductCard";
 
 const STORAGE_KEY_PRODUCTS = "khilatkari_cached_featured_products";
@@ -30,7 +31,7 @@ function getCachedInitialProducts(): Product[] {
       // Ignore storage read errors
     }
   }
-  return [];
+  return snapshotProducts({ featured: true, limit: 6 })?.products ?? [];
 }
 
 export default function HomePage() {
@@ -48,6 +49,7 @@ export default function HomePage() {
   const [touchStart, setTouchStart] = useState<number | null>(null);
   const [touchEnd, setTouchEnd] = useState<number | null>(null);
   const [featuredProducts, setFeaturedProducts] = useState<Product[]>(getCachedInitialProducts);
+  const [productsError, setProductsError] = useState(false);
   const [loadingProducts, setLoadingProducts] = useState(() => getCachedInitialProducts().length === 0);
 
   // Homepage CMS Content state — hydrates from session/local cache when available, otherwise loads live from CMS
@@ -204,7 +206,7 @@ export default function HomePage() {
           });
         }
       })
-      .catch(() => {})
+      .catch(() => setProductsError(true))
       .finally(() => setLoadingProducts(false));
   }, []);
 
@@ -527,7 +529,11 @@ export default function HomePage() {
             </div>
           ) : featuredProducts.length === 0 ? (
             <div className="text-center py-16">
-              <p className="text-[#9B8B7E]">No featured products yet. Add products from the admin panel.</p>
+              <p className="text-[#9B8B7E]">
+                {productsError
+                  ? "Our featured pieces could not be loaded right now. Please try again shortly."
+                  : "New featured pieces are coming soon."}
+              </p>
             </div>
           ) : (
             <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4 md:gap-6">

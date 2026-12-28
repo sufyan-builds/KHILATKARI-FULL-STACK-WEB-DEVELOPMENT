@@ -1,5 +1,6 @@
 import api from "./api";
 import type { ApiResponse, Category } from "../types";
+import { snapshotCategories, snapshotHomepageCategories } from "../data/snapshot";
 
 const STORAGE_KEY_ALL_CATEGORIES = "khilatkari_cached_all_categories";
 const STORAGE_KEY_HOMEPAGE_CATEGORIES = "khilatkari_cached_homepage_categories";
@@ -41,7 +42,7 @@ export const categoriesService = {
         }
       } catch {}
     }
-    return null;
+    return snapshotCategories();
   },
 
   getCachedHomepage(): Category[] | null {
@@ -58,7 +59,7 @@ export const categoriesService = {
         }
       } catch {}
     }
-    return null;
+    return snapshotHomepageCategories();
   },
 
   // Public

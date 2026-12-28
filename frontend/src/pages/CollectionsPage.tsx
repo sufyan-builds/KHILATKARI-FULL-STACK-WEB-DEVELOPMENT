@@ -43,6 +43,7 @@ export default function CollectionsPage() {
   const [pages, setPages] = useState<number>(() => initialCachedList?.pages || 1);
   const [loading, setLoading] = useState<boolean>(() => !initialCachedList);
   const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
   const [cms, setCms] = useState<CollectionsPageConfig | null>(getCachedCollectionsConfig);
   const [dbCategories, setDbCategories] = useState<Category[]>(() => categoriesService.getCachedAll() || []);
 
@@ -119,7 +120,7 @@ export default function CollectionsPage() {
         }
       })
       .finally(() => setLoading(false));
-  }, [category, search, page]);
+  }, [category, search, page, attempt]);
 
   const setCategory = (cat: string) => {
     setSearchParams((p) => {
@@ -239,7 +240,10 @@ export default function CollectionsPage() {
         {/* Error */}
         {error && (
           <div className="text-center py-16 text-[#B85C5C]">
-            <p>{error}</p>
+            <p className="mb-6">{error}</p>
+            <button type="button" onClick={() => setAttempt((n) => n + 1)} className="btn-outline btn-sm">
+              Try Again
+            </button>
           </div>
         )}
 

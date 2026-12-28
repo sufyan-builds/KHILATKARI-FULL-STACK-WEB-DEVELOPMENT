@@ -1,5 +1,6 @@
 import api from "./api";
 import type { ApiResponse } from "../types";
+import { snapshotHomepage } from "../data/snapshot";
 
 export interface ImagePositionConfig {
   id?: string;
@@ -80,15 +81,18 @@ function hydrateCachedContent(): HomepageContentConfig | null {
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && Array.isArray(parsed.heroSlides)) {
-          cachedPublicContent = parsed;
-          return parsed;
+          // A copy saved on an earlier visit can be older than the shipped snapshot
+          const shipped = snapshotHomepage();
+          const newest = (shipped.updatedAt ?? "") > (parsed.updatedAt ?? "") ? shipped : parsed;
+          cachedPublicContent = newest;
+          return newest;
         }
       }
     } catch {
       // Ignore storage read errors
     }
   }
-  return null;
+  return snapshotHomepage();
 }
 
 export const homepageService = {

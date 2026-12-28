@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
+import { isAxiosError } from "axios";
 import {
   ArrowLeft,
   Calendar,
@@ -49,6 +50,8 @@ export default function ProductDetailPage() {
   const [prevSlug, setPrevSlug] = useState(slug);
   const [loading, setLoading] = useState<boolean>(() => !initialCachedProduct);
   const [error, setError] = useState("");
+  const [unreachable, setUnreachable] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [copied, setCopied] = useState(false);
 
   // Reset media selection and video error cleanly whenever navigating to another product slug
@@ -60,6 +63,7 @@ export default function ProductDetailPage() {
     setSelectedMedia(getDefaultMedia(nextCached));
     setLoading(!nextCached);
     setError("");
+    setUnreachable(false);
   }
 
   useEffect(() => {
@@ -99,9 +103,14 @@ export default function ProductDetailPage() {
           );
         }
       })
-      .catch(() => {
+      .catch((err) => {
         if (cancelled) return;
-        if (!cachedItem) {
+        if (isAxiosError(err) && err.response?.status === 404) {
+          // The live answer wins over any saved copy of a removed piece
+          setProduct(null);
+          setError("Product not found");
+        } else if (!cachedItem) {
+          setUnreachable(true);
           setError("Unable to load piece details.");
         }
       })
@@ -112,7 +121,14 @@ export default function ProductDetailPage() {
     return () => {
       cancelled = true;
     };
-  }, [slug]);
+  }, [slug, attempt]);
+
+  const retry = () => {
+    setError("");
+    setUnreachable(false);
+    setLoading(true);
+    setAttempt((n) => n + 1);
+  };
 
   const handleShare = () => {
     if (navigator.share) {
@@ -157,11 +173,18 @@ export default function ProductDetailPage() {
             className="text-display-sm text-[#1C1814] mb-3"
             style={{ fontFamily: "var(--font-display)" }}
           >
-            Piece Not Found
+            {unreachable ? "This Piece Could Not Be Loaded" : "Piece Not Found"}
           </p>
           <p className="text-[#6B5B4E] text-sm mb-6">
-            The requested design may have been archived or is currently being prepared for an exclusive showing.
+            {unreachable
+              ? "We could not reach our catalogue just now. Please try again in a moment."
+              : "The requested design may have been archived or is currently being prepared for an exclusive showing."}
           </p>
+          {unreachable && (
+            <button type="button" onClick={retry} className="btn-primary mb-3">
+              Try Again
+            </button>
+          )}
           <button
             onClick={() => navigate("/collections")}
             className="btn-primary"
