@@ -1,8 +1,12 @@
-import asyncio
+import logging
 import os
 import certifi
 import motor.motor_asyncio
+from pymongo import IndexModel
+from pymongo.errors import ConnectionFailure
 from app.config import settings
+
+logger = logging.getLogger(__name__)
 
 def build_mongo_kwargs(environment: str = "development", tls_allow_invalid: bool | str = False) -> dict:
     is_prod = str(environment).strip().lower() == "production"
@@ -63,23 +67,36 @@ def get_categories_collection():
 
 
 async def create_indexes():
-    """Create MongoDB indexes for performance concurrently."""
-    products = get_products_collection()
-    categories = get_categories_collection()
-    appointments = get_appointments_collection()
-    admins = get_admins_collection()
+    """
+    Ensure MongoDB indexes exist, one collection at a time.
 
-    await asyncio.gather(
-        products.create_index("slug", unique=True),
-        products.create_index("category"),
-        products.create_index("featured"),
-        products.create_index("available"),
-        categories.create_index("slug", unique=True),
-        categories.create_index("name", unique=True),
-        categories.create_index("displayOrder"),
-        categories.create_index("featuredOnHomepage"),
-        appointments.create_index("status"),
-        appointments.create_index("city"),
-        appointments.create_index("createdAt"),
-        admins.create_index("username", unique=True),
-    )
+    This runs on every start, usually while the first visitor is waiting. One
+    command per collection on one connection leaves the server free to answer.
+    """
+    wanted = [
+        (get_products_collection(), [
+            IndexModel("slug", unique=True),
+            IndexModel("category"),
+            IndexModel("featured"),
+            IndexModel("available"),
+        ]),
+        (get_categories_collection(), [
+            IndexModel("slug", unique=True),
+            IndexModel("name", unique=True),
+            IndexModel("displayOrder"),
+            IndexModel("featuredOnHomepage"),
+        ]),
+        (get_appointments_collection(), [
+            IndexModel("status"),
+            IndexModel("city"),
+            IndexModel("createdAt"),
+        ]),
+        (get_admins_collection(), [IndexModel("username", unique=True)]),
+    ]
+    for collection, indexes in wanted:
+        try:
+            await collection.create_indexes(indexes)
+        except ConnectionFailure:
+            raise
+        except Exception:
+            logger.exception("Could not create indexes on %s", collection.name)

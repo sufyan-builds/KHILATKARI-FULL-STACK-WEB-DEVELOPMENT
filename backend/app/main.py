@@ -9,6 +9,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from fastapi.exceptions import RequestValidationError
+from pymongo.errors import ConnectionFailure
 
 from app.config import settings
 from app.database import create_indexes
@@ -121,6 +122,21 @@ async def custom_validation_exception_handler(request: Request, exc: RequestVali
     )
 
 
+@app.exception_handler(ConnectionFailure)
+async def database_unavailable_handler(request: Request, exc: ConnectionFailure):
+    """The database cannot be reached: temporary, so clients may try again."""
+    logger.warning("Database unavailable on %s %s: %s", request.method, request.url.path, sanitize_log_message(str(exc)))
+    return JSONResponse(
+        status_code=503,
+        content={
+            "success": False,
+            "message": "The service is temporarily unavailable. Please try again in a moment.",
+            "data": None,
+        },
+        headers={"Retry-After": "5", "Cache-Control": "no-store"},
+    )
+
+
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request: Request, exc: Exception):
     logger.exception(
@@ -210,6 +226,7 @@ app.include_router(admin_upload.router)
 app.include_router(admin_homepage.router)
 
 
-@app.get("/api/health")
+# HEAD is accepted because uptime monitors commonly use it
+@app.api_route("/api/health", methods=["GET", "HEAD"])
 async def health():
     return {"success": True, "message": "KhilatKari API is running"}

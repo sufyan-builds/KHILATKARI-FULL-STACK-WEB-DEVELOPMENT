@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { useSearchParams, Link } from "react-router-dom";
+import axios from "axios";
 import {
   Calendar,
   Clock,
@@ -78,6 +79,8 @@ export default function AppointmentPage() {
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [slow, setSlow] = useState(false);
+  const [unsent, setUnsent] = useState(false);
 
   // Set min date to tomorrow in user's local calendar timezone (avoids UTC off-by-one in PKT)
   const tomorrow = new Date();
@@ -103,6 +106,7 @@ export default function AppointmentPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage("");
+    setUnsent(false);
 
     if (!formData.customerName.trim() || !formData.phone.trim() || !formData.preferredDate) {
       setErrorMessage("Please complete all required fields (Name, WhatsApp number, and Preferred Date).");
@@ -110,6 +114,7 @@ export default function AppointmentPage() {
     }
 
     setLoading(true);
+    const slowTimer = setTimeout(() => setSlow(true), 4000);
     try {
       const res = await appointmentsService.submit(formData);
       if (res.success) {
@@ -117,12 +122,24 @@ export default function AppointmentPage() {
       } else {
         setErrorMessage(res.message || "Failed to submit request. Please try again or reach out on WhatsApp.");
       }
-    } catch {
-      setErrorMessage("A network error occurred. Please contact us directly via WhatsApp for instant booking.");
+    } catch (err) {
+      const reply = axios.isAxiosError(err) ? err.response : undefined;
+      if (reply?.status === 429) {
+        setErrorMessage("Too many requests were sent. Please wait a minute and try again.");
+      } else if (reply?.status === 422) {
+        setErrorMessage("Some details were not accepted. Please check your phone number and date, then try again.");
+      } else {
+        setErrorMessage("We could not confirm your request. Your details are still here, so you can try again or send them to us on WhatsApp.");
+        setUnsent(true);
+      }
     } finally {
+      clearTimeout(slowTimer);
+      setSlow(false);
       setLoading(false);
     }
   };
+
+  const whatsappRequestMessage = `Hello KhilatKari! I would like to request a private appointment. Name: ${formData.customerName}. City: ${formData.city}. Date: ${formData.preferredDate} (${formData.preferredTime}). Collection: ${formData.collection}.${formData.interestedPiece ? ` Interested Piece: ${formData.interestedPiece}.` : ""}`;
 
   const whatsappConfirmMessage = `Hello KhilatKari! I just submitted a private appointment request for ${formData.customerName} in ${formData.city} for ${formData.preferredDate} (${formData.preferredTime}). Collection: ${formData.collection}.${formData.interestedPiece ? ` Interested Piece: ${formData.interestedPiece}.` : ""}`;
 
@@ -213,7 +230,19 @@ export default function AppointmentPage() {
               {errorMessage && (
                 <div className="p-4 mb-6 bg-red-50 border border-red-200 text-red-700 text-sm flex items-start gap-2">
                   <ShieldAlert size={18} className="flex-shrink-0 mt-0.5" />
-                  <span>{errorMessage}</span>
+                  <span>
+                    {errorMessage}
+                    {unsent && (
+                      <a
+                        href={WHATSAPP_URL(whatsappRequestMessage)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="block mt-2 font-semibold underline"
+                      >
+                        Send these details on WhatsApp
+                      </a>
+                    )}
+                  </span>
                 </div>
               )}
 
@@ -412,7 +441,7 @@ export default function AppointmentPage() {
                   className="btn-gold w-full py-4 text-center justify-center flex items-center gap-2 cursor-pointer"
                 >
                   {loading ? (
-                    <span>Submitting Request...</span>
+                    <span>{slow ? "Still connecting, please keep this page open..." : "Submitting Request..."}</span>
                   ) : (
                     <>
                       <span>Request Private Appointment</span>

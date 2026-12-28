@@ -2,6 +2,8 @@ import asyncio
 from typing import Optional, List
 from datetime import datetime, timezone, date
 from bson import ObjectId
+from bson.errors import InvalidId
+from pymongo.errors import DuplicateKeyError
 from app.database import get_appointments_collection
 from app.schemas.appointment import AppointmentCreate, AppointmentStatusUpdate, AppointmentStatus
 
@@ -17,16 +19,24 @@ async def create_appointment(data: AppointmentCreate) -> dict:
     col = get_appointments_collection()
     now = datetime.now(timezone.utc)
     doc = {
-        **data.model_dump(),
+        **data.model_dump(exclude={"requestId"}),
         "city": data.city.value,
         "status": AppointmentStatus.pending.value,
         "adminNotes": "",
         "createdAt": now,
         "updatedAt": now,
     }
-    result = await col.insert_one(doc)
-    created = await col.find_one({"_id": result.inserted_id})
-    return doc_to_dict(created)
+    if data.requestId:
+        doc["_id"] = ObjectId(data.requestId)
+    try:
+        # insert_one adds "_id" to doc, so there is no second query that could fail
+        # after the request was already saved.
+        await col.insert_one(doc)
+    except DuplicateKeyError:
+        # The same form was sent again because the first reply got lost. It is already
+        # saved. Answer with what this caller sent, never with the stored record.
+        pass
+    return doc_to_dict(doc)
 
 
 async def get_all_appointments(
@@ -63,7 +73,7 @@ async def get_appointment_by_id(appt_id: str) -> Optional[dict]:
     try:
         doc = await col.find_one({"_id": ObjectId(appt_id)})
         return doc_to_dict(doc) if doc else None
-    except Exception:
+    except InvalidId:
         return None
 
 
@@ -75,7 +85,7 @@ async def update_appointment_status(appt_id: str, data: AppointmentStatusUpdate)
     try:
         await col.update_one({"_id": ObjectId(appt_id)}, {"$set": updates})
         return await get_appointment_by_id(appt_id)
-    except Exception:
+    except InvalidId:
         return None
 
 

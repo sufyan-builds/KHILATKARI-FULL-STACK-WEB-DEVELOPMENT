@@ -70,6 +70,23 @@ api.interceptors.response.use(undefined, async (err) => {
   return api(config);
 });
 
+// Writes are never repeated automatically, so they must not be the request that meets
+// a sleeping backend. After a quiet spell, wait for a health check (a read, retried
+// above) to succeed, then send the write once.
+const AWAKE_FOR_MS = 10 * 60 * 1000;
+let lastReplyAt = 0;
+
+api.interceptors.request.use(async (config) => {
+  const isRead = config.method?.toLowerCase() === "get";
+  if (!isRead && Date.now() - lastReplyAt > AWAKE_FOR_MS) await api.get("/health");
+  return config;
+});
+
+api.interceptors.response.use((res) => {
+  lastReplyAt = Date.now();
+  return res;
+});
+
 // Handle 401 — redirect to login
 api.interceptors.response.use(
   (res) => res,

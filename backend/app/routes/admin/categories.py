@@ -1,5 +1,6 @@
 import logging
 from fastapi import APIRouter, Depends
+from pymongo.errors import ConnectionFailure
 from app.routes.admin.auth import get_current_admin
 from app.schemas.category import CategoryCreate, CategoryUpdate, ProductReassignRequest
 from app.services import category_service
@@ -25,6 +26,8 @@ async def admin_create_category(data: CategoryCreate, _: str = Depends(get_curre
         return success_response(data=category, message="Category created successfully", status_code=201)
     except ValueError as e:
         return error_response(str(e), 400)
+    except ConnectionFailure:
+        raise  # answered as 503 by the handler in main.py
     except Exception:
         logger.exception("Unexpected error creating category")
         return error_response("Failed to create category due to an internal server error.", 500)
@@ -40,6 +43,8 @@ async def admin_update_category(cat_id: str, data: CategoryUpdate, _: str = Depe
         return success_response(data=category, message="Category updated successfully")
     except ValueError as e:
         return error_response(str(e), 400)
+    except ConnectionFailure:
+        raise  # answered as 503 by the handler in main.py
     except Exception:
         logger.exception("Unexpected error updating category: %s", cat_id)
         return error_response("Failed to update category due to an internal server error.", 500)
@@ -55,6 +60,8 @@ async def admin_delete_category(cat_id: str, _: str = Depends(get_current_admin)
         return success_response(message="Category deleted successfully")
     except ValueError as e:
         return error_response(str(e), 400)
+    except ConnectionFailure:
+        raise  # answered as 503 by the handler in main.py
     except Exception:
         logger.exception("Unexpected error deleting category: %s", cat_id)
         return error_response("Failed to delete category due to an internal server error.", 500)
@@ -72,6 +79,8 @@ async def admin_reassign_products(data: ProductReassignRequest, _: str = Depends
             data={"reassignedCount": count},
             message=f"Successfully reassigned {count} products from '{data.sourceCategoryName}' to '{data.targetCategoryName}'."
         )
+    except ConnectionFailure:
+        raise  # answered as 503 by the handler in main.py
     except Exception:
         logger.exception("Unexpected error reassigning category products")
         return error_response("Failed to reassign products due to an internal server error.", 500)

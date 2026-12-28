@@ -3,6 +3,7 @@ import re
 from typing import Optional, List, Dict, Any
 from datetime import datetime, timezone
 from bson import ObjectId
+from bson.errors import InvalidId
 from app.database import get_categories_collection, get_products_collection, get_appointments_collection
 from app.schemas.category import CategoryCreate, CategoryUpdate
 
@@ -183,7 +184,7 @@ async def get_category_by_id(cat_id: str) -> Optional[dict]:
         res = doc_to_dict(doc)
         res["productCount"] = await prod_col.count_documents({"category": res["name"]})
         return res
-    except Exception:
+    except InvalidId:
         return None
 
 

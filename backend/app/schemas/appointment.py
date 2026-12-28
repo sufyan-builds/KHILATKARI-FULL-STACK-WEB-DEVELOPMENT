@@ -32,6 +32,8 @@ class AppointmentCreate(BaseModel):
     interestedPiece: Optional[str] = Field(None, max_length=200)
     productId: Optional[str] = None
     message: Optional[str] = Field(None, max_length=1000)
+    # Chosen by the browser, so sending the same form twice saves it once
+    requestId: Optional[str] = Field(None, pattern=r"^[0-9a-f]{24}$")
 
     @field_validator("phone")
     @classmethod

@@ -29,7 +29,7 @@ VALID_PNG_BYTES = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\
 # ==============================================================================
 # 1. Successful Upload Test (Cloudinary Mocked)
 # ==============================================================================
-@patch("app.routes.admin.upload.cloudinary.uploader.upload")
+@patch("cloudinary.uploader.upload")
 @patch.object(settings, "cloudinary_cloud_name", "test_cloud")
 @patch.object(settings, "cloudinary_api_key", "test_key")
 @patch.object(settings, "cloudinary_api_secret", "test_secret")
@@ -53,7 +53,7 @@ def test_successful_cloudinary_upload(mock_upload):
 # ==============================================================================
 # 2. Failed Cloudinary Upload (Error Handling)
 # ==============================================================================
-@patch("app.routes.admin.upload.cloudinary.uploader.upload")
+@patch("cloudinary.uploader.upload")
 @patch.object(settings, "cloudinary_cloud_name", "test_cloud")
 @patch.object(settings, "cloudinary_api_key", "test_key")
 @patch.object(settings, "cloudinary_api_secret", "test_secret")

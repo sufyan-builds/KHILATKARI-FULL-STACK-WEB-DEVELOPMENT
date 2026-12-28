@@ -59,7 +59,7 @@ export default function AdminLoginPage() {
           // Network failure — backend unreachable or cold start timeout
           setErrorType("connection");
           setError(
-            "Cannot reach the backend server. Render may be waking up from sleep (~30s). Please wait a moment and try again."
+            "Cannot reach the backend server. Please check your internet connection, wait a minute and try again."
           );
         } else if (status === 401 || status === 403) {
           // Authentication / authorization failure
@@ -213,7 +213,7 @@ export default function AdminLoginPage() {
             className="btn-primary w-full py-3.5 text-center flex items-center justify-center gap-2 mt-6 cursor-pointer"
           >
             {loading ? (
-              <span>{warmingUp ? "Waking up server (Render)..." : "Authenticating..."}</span>
+              <span>{warmingUp ? "Starting the server, this can take a minute..." : "Authenticating..."}</span>
             ) : (
               <>
                 <span>Sign In to Dashboard</span>

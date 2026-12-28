@@ -1,6 +1,7 @@
 import logging
 from fastapi import APIRouter, Depends, Query
 from typing import Optional
+from pymongo.errors import ConnectionFailure
 from app.routes.admin.auth import get_current_admin
 from app.schemas.product import ProductCreate, ProductUpdate
 from app.services import product_service
@@ -36,6 +37,8 @@ async def admin_create_product(data: ProductCreate, _: str = Depends(get_current
     try:
         product = await product_service.create_product(data)
         return success_response(data=product, message="Product created successfully", status_code=201)
+    except ConnectionFailure:
+        raise  # answered as 503 by the handler in main.py
     except Exception:
         logger.exception("Unexpected error while creating product")
         return error_response("Failed to create product due to an internal server error.", 500)

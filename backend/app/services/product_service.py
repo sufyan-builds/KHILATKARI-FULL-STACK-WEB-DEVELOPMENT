@@ -3,6 +3,7 @@ import re
 from typing import Optional, List
 from datetime import datetime, timezone
 from bson import ObjectId
+from bson.errors import InvalidId
 from app.database import get_products_collection, get_categories_collection
 from app.schemas.product import ProductCreate, ProductUpdate
 
@@ -88,7 +89,7 @@ async def get_product_by_id(product_id: str) -> Optional[dict]:
     try:
         doc = await col.find_one({"_id": ObjectId(product_id)})
         return doc_to_dict(doc) if doc else None
-    except Exception:
+    except InvalidId:
         return None
 
 
@@ -130,7 +131,7 @@ async def update_product(product_id: str, data: ProductUpdate) -> Optional[dict]
     try:
         await col.update_one({"_id": ObjectId(product_id)}, {"$set": updates})
         return await get_product_by_id(product_id)
-    except Exception:
+    except InvalidId:
         return None
 
 
@@ -139,7 +140,7 @@ async def delete_product(product_id: str) -> bool:
     try:
         result = await col.delete_one({"_id": ObjectId(product_id)})
         return result.deleted_count == 1
-    except Exception:
+    except InvalidId:
         return False
 
 

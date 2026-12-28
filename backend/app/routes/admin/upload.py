@@ -9,8 +9,6 @@ from pathlib import Path
 from typing import List, Tuple
 from fastapi import APIRouter, Depends, File, UploadFile, HTTPException, status
 from fastapi.responses import JSONResponse
-import cloudinary
-import cloudinary.uploader
 from app.config import settings
 from app.routes.admin.auth import get_current_admin
 from app.utils.response import success_response, error_response
@@ -50,6 +48,31 @@ ALLOWED_MIME_TYPES = {
 MAX_IMAGE_SIZE = 15 * 1024 * 1024  # 15 MB per image
 MAX_VIDEO_SIZE = 50 * 1024 * 1024  # 50 MB per video
 CHUNK_SIZE = 64 * 1024             # 64 KB streaming buffer budget
+
+
+def send_to_cloudinary(path: str, resource_type: str, public_id: str) -> dict:
+    """
+    Upload one file. Blocks, so call it in a thread.
+
+    The SDK is imported here because loading it is a noticeable part of a cold start
+    and only an admin upload needs it.
+    """
+    import cloudinary
+    import cloudinary.uploader
+
+    cloudinary.config(
+        cloud_name=settings.cloudinary_cloud_name,
+        api_key=settings.cloudinary_api_key,
+        api_secret=settings.cloudinary_api_secret,
+        secure=True,
+    )
+    return cloudinary.uploader.upload(
+        path,
+        resource_type=resource_type,
+        folder="ms_fashions",
+        public_id=public_id,
+        overwrite=True,
+    )
 
 
 def validate_file_signature(chunk: bytes, ext: str) -> bool:
@@ -196,24 +219,13 @@ async def save_upload_stream(file: UploadFile) -> Tuple[bool, str, str]:
 
         # If Cloudinary credentials are provided, upload to Cloudinary persistent storage
         if use_cloudinary:
-            cloudinary.config(
-                cloud_name=settings.cloudinary_cloud_name,
-                api_key=settings.cloudinary_api_key,
-                api_secret=settings.cloudinary_api_secret,
-                secure=True,
-            )
             resource_type = "video" if is_video else "image"
             public_id = Path(safe_name).stem
             try:
                 # The SDK call blocks, so it runs in a thread. Otherwise every other
                 # visitor's request would wait until this upload finished.
                 res = await asyncio.to_thread(
-                    cloudinary.uploader.upload,
-                    str(temp_path),
-                    resource_type=resource_type,
-                    folder="ms_fashions",
-                    public_id=public_id,
-                    overwrite=True,
+                    send_to_cloudinary, str(temp_path), resource_type, public_id
                 )
                 secure_url = res.get("secure_url")
                 returned_public_id = res.get("public_id")

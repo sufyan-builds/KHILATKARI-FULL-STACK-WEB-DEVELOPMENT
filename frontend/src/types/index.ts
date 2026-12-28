@@ -72,6 +72,7 @@ export interface AppointmentCreate {
   interestedPiece?: string;
   productId?: string;
   message?: string;
+  requestId?: string;
 }
 
 export interface AppointmentsResponse {

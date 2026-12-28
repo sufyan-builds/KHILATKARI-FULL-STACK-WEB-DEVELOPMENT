@@ -1,5 +1,6 @@
 import logging
 from fastapi import APIRouter, Depends
+from pymongo.errors import ConnectionFailure
 from app.schemas.appointment import AppointmentCreate
 from app.services import appointment_service
 from app.utils.response import success_response, error_response
@@ -22,6 +23,8 @@ async def submit_appointment(data: AppointmentCreate):
             message="Your appointment request has been received. We will contact you through WhatsApp to confirm the details.",
             status_code=201,
         )
+    except ConnectionFailure:
+        raise  # answered as 503 by the handler in main.py
     except Exception:
         logger.exception("Unexpected error while submitting appointment request")
         return error_response("Unable to submit appointment request. Please try again.", 500)
