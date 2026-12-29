@@ -36,6 +36,25 @@
   --spacing-128: 32rem;
 }
 
+/* "short:" is for windows like a laptop at 150% scaling */
+@custom-variant short (@media (height < 44rem));
+
+/* Sizes that follow the window. A laptop at 125% or 150% Windows scaling gives a page only about
+   1280 x 585, so vertical sizes look at the height as well as the width. svh is the height with the
+   browser bars showing, so nothing jumps when a phone hides its address bar. */
+:root {
+  --header-h: 4rem;
+  --section-y: 3.5rem;
+  --section-y-lg: 4.5rem;
+}
+@media (width >= 48rem) {
+  :root {
+    --header-h: clamp(3.5rem, 10svh, 5rem);
+    --section-y: clamp(2.5rem, 8svh, 5rem);
+    --section-y-lg: clamp(3rem, 11svh, 7rem);
+  }
+}
+
 /* ============================================================
    Base Styles
    ============================================================ */
@@ -95,7 +114,7 @@ p, h1, h2, h3, h4, h5, h6, span, a, li, label {
 
 .text-display-xl {
   font-family: var(--font-display);
-  font-size: clamp(2rem, 5.5vw, 4.5rem);
+  font-size: clamp(1.75rem, 1rem + 2.1vw, 3.5rem);
   line-height: 1.15;
   font-weight: 500;
   letter-spacing: -0.01em;
@@ -103,7 +122,7 @@ p, h1, h2, h3, h4, h5, h6, span, a, li, label {
 
 .text-display-lg {
   font-family: var(--font-display);
-  font-size: clamp(1.6rem, 4vw, 3.25rem);
+  font-size: clamp(1.6rem, 1rem + 1.8vw, 3.25rem);
   line-height: 1.2;
   font-weight: 500;
   letter-spacing: -0.01em;
@@ -111,14 +130,14 @@ p, h1, h2, h3, h4, h5, h6, span, a, li, label {
 
 .text-display-md {
   font-family: var(--font-display);
-  font-size: clamp(1.25rem, 3.2vw, 2.25rem);
+  font-size: clamp(1.25rem, 0.875rem + 1.1vw, 2.125rem);
   line-height: 1.25;
   font-weight: 500;
 }
 
 .text-display-sm {
   font-family: var(--font-display);
-  font-size: clamp(1.05rem, 2.2vw, 1.65rem);
+  font-size: clamp(1.05rem, 0.85rem + 0.65vw, 1.6rem);
   line-height: 1.35;
   font-weight: 400;
 }
@@ -151,7 +170,8 @@ p, h1, h2, h3, h4, h5, h6, span, a, li, label {
 
 @media (min-width: 640px) {
   .btn-primary {
-    padding: 0.875rem 2rem;
+    min-height: 2.75rem;
+    padding: 0.6875rem 1.5rem;
     letter-spacing: 0.12em;
     white-space: nowrap;
   }
@@ -186,7 +206,8 @@ p, h1, h2, h3, h4, h5, h6, span, a, li, label {
 
 @media (min-width: 640px) {
   .btn-outline {
-    padding: 0.875rem 2rem;
+    min-height: 2.75rem;
+    padding: 0.6875rem 1.5rem;
     letter-spacing: 0.12em;
     white-space: nowrap;
   }
@@ -221,7 +242,8 @@ p, h1, h2, h3, h4, h5, h6, span, a, li, label {
 
 @media (min-width: 640px) {
   .btn-gold {
-    padding: 0.875rem 2rem;
+    min-height: 2.75rem;
+    padding: 0.6875rem 1.5rem;
     letter-spacing: 0.12em;
     white-space: nowrap;
   }
@@ -306,8 +328,9 @@ p, h1, h2, h3, h4, h5, h6, span, a, li, label {
 
 @media (min-width: 768px) {
   .form-input {
+    min-height: 2.75rem;
     font-size: 0.9375rem;
-    padding: 0.8125rem 1.125rem;
+    padding: 0.5625rem 1rem;
   }
 }
 
@@ -456,9 +479,12 @@ textarea.form-input {
 
 @media (min-width: 768px) {
   .container-main {
-    padding: 0 3rem;
+    padding: 0 clamp(1.5rem, 3.5vw, 3rem);
   }
 }
+
+.section-y { padding-block: var(--section-y); }
+.section-y-lg { padding-block: var(--section-y-lg); }
 
 /* ============================================================
    Skeleton loading
@@ -575,7 +601,7 @@ summary:focus-visible,
    so dense lists stay readable without editing every page. */
 .admin-area {
   --text-xs: 0.8125rem;
-  --text-sm: 0.9375rem;
+  --text-sm: 0.875rem;
   --tracking-wider: 0.02em;
   --tracking-widest: 0.06em;
 }
@@ -585,8 +611,8 @@ summary:focus-visible,
     display: flex;
     align-items: center;
     gap: 0.75rem;
-    min-height: 2.75rem;
-    padding: 0.5rem 0.875rem;
+    min-height: clamp(2.25rem, 5.6svh, 2.75rem);
+    padding: 0.25rem 0.875rem;
     border-inline-start: 3px solid transparent;
     color: #D4C8BC;
     font-size: 0.9375rem;
@@ -622,22 +648,22 @@ summary:focus-visible,
     align-items: flex-start;
     justify-content: space-between;
     gap: 1rem 1.5rem;
-    margin-bottom: 1.75rem;
+    margin-bottom: 1.25rem;
   }
   .page-head h1 {
-    font: 500 clamp(1.625rem, 3vw, 2.125rem) / 1.2 var(--font-display);
+    font: 500 clamp(1.5rem, 1.25rem + 0.6vw, 1.875rem) / 1.2 var(--font-display);
   }
   .page-head h1::after {
     content: "";
     display: block;
     width: 3rem;
     height: 2px;
-    margin-top: 0.75rem;
+    margin-top: 0.5rem;
     background: var(--color-gold-dark);
   }
   .page-head p {
     max-width: 46rem;
-    margin-top: 0.75rem;
+    margin-top: 0.5rem;
     font-size: 0.9375rem;
     color: var(--color-text-secondary);
   }
@@ -807,6 +833,10 @@ input[type="search"]::-webkit-search-cancel-button {
     --gap: 1.5rem;
     --cols: var(--per-row);
   }
+  /* a whole card, caption included, fits in the window */
+  .card-row > * {
+    max-width: clamp(15rem, 46svh, 22rem);
+  }
 }
 
 .btn-primary > svg,
@@ -816,8 +846,14 @@ input[type="search"]::-webkit-search-cancel-button {
   flex-shrink: 0;
 }
 
-/* Wide admin tables become a list of cards on phones, so Edit is never hidden off screen */
-@media (width < 48rem) {
+/* Wide admin tables become a list of cards on phones and tablets, so Edit is never hidden off screen */
+@media (48rem <= width < 75rem) {
+  .stack-table tbody {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (width < 75rem) {
   .stack-table,
   .stack-table tbody,
   .stack-table tr {
@@ -846,10 +882,62 @@ input[type="search"]::-webkit-search-cancel-button {
     text-align: start;
   }
   .stack-table td[data-label]:has(> div + div) {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: 1fr minmax(0, 1.4fr);
+    gap: 0 1.5rem;
+  }
+  .stack-table td[data-label] > div + div {
+    grid-column: 2;
   }
   .stack-table td[data-label]::before {
     content: attr(data-label);
+    text-align: start;
     color: var(--color-text-secondary);
   }
 }
+
+/* Product page: the whole 3:4 photo is visible at once on a laptop, and never wider than its column */
+.product-gallery {
+  --photo-h: clamp(24rem, calc(100svh - var(--header-h) - 5.5rem), 42rem);
+}
+@media (48rem <= width < 64rem) {
+  .product-gallery {
+    --photo-h: min(75svh, 46rem);
+  }
+}
+
+/* Phones with a notch or a home bar: with viewport-fit=cover the page runs to the edges, so its content keeps clear itself */
+@supports (padding: max(0px)) {
+  .container-main {
+    padding-left: max(1rem, env(safe-area-inset-left));
+    padding-right: max(1rem, env(safe-area-inset-right));
+  }
+  @media (width >= 40rem) {
+    .container-main {
+      padding-left: max(1.5rem, env(safe-area-inset-left));
+      padding-right: max(1.5rem, env(safe-area-inset-right));
+    }
+  }
+  @media (width >= 48rem) {
+    .container-main {
+      padding-left: max(clamp(1.5rem, 3.5vw, 3rem), env(safe-area-inset-left));
+      padding-right: max(clamp(1.5rem, 3.5vw, 3rem), env(safe-area-inset-right));
+    }
+  }
+}
+.safe-x { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+.safe-b { padding-bottom: env(safe-area-inset-bottom); }
+.float-safe { bottom: calc(1rem + env(safe-area-inset-bottom)); right: calc(1rem + env(safe-area-inset-right)); }
+
+/* Touch screens: an iPhone zooms the whole page when a field has text under 16px */
+@media (pointer: coarse) {
+  input:not([type="checkbox"], [type="radio"], [type="range"]),
+  select,
+  textarea {
+    font-size: 1rem !important;
+  }
+}
+
+/* A text link on its own line gets a tap area without moving the text around it */
+.tap { padding-block: 0.5rem; margin-block: -0.5rem; }
+a.tap { display: inline-block; }

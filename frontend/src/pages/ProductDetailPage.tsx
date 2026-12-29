@@ -187,9 +187,9 @@ export default function ProductDetailPage() {
   const whatsappMessage = `Hello KhilatKari! I am interested in viewing "${product.name}" (Design: ${product.slug}). Could we arrange a private appointment?`;
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] py-10 md:py-16">
+    <div className="min-h-screen bg-[#FAF8F5] py-6 md:py-7">
       {/* Breadcrumbs */}
-      <div className="container-main max-w-6xl mb-8">
+      <div className="container-main max-w-6xl mb-4">
         <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-xs uppercase tracking-widest text-text-muted">
           <Link to="/" className="py-2 hover:text-[#1C1814] transition-colors">
             Home
@@ -214,12 +214,12 @@ export default function ProductDetailPage() {
 
       {/* Main product showcase */}
       <div className="container-main max-w-6xl">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
           {/* Gallery - 7 cols */}
-          <div className="lg:col-span-7 flex flex-col-reverse md:flex-row gap-4">
+          <div className="product-gallery lg:col-span-7 flex flex-col-reverse md:flex-row md:justify-center gap-4">
             {/* Thumbnails rail (photos + videos) */}
             {((product.images?.length || 0) + (product.videos?.length || 0) > 1) && (
-              <div className="flex md:flex-col gap-2.5 sm:gap-3 overflow-x-auto md:overflow-y-auto max-h-[640px] pb-2 md:pb-0 scrollbar-none -mx-1 px-1">
+              <div className="flex md:flex-col gap-2.5 sm:gap-3 overflow-x-auto md:overflow-y-auto md:max-h-(--photo-h) pb-2 md:pb-0 scrollbar-none -mx-1 px-1">
                 {/* Images */}
                 {product.images?.map((img, idx) => (
                   <button
@@ -231,7 +231,7 @@ export default function ProductDetailPage() {
                     }}
                     aria-label={`Show photo ${idx + 1}`}
                     aria-pressed={selectedMedia.type === "image" && selectedMedia.url === img}
-                    className={`relative w-16 h-22 sm:w-20 sm:h-28 flex-shrink-0 border-2 transition-all overflow-hidden cursor-pointer ${
+                    className={`relative w-16 h-22 sm:w-18 sm:h-25 flex-shrink-0 border-2 transition-all overflow-hidden cursor-pointer ${
                       selectedMedia.type === "image" && selectedMedia.url === img
                         ? "border-[#C9A96E] shadow-sm"
                         : "border-transparent opacity-70 hover:opacity-100"
@@ -262,7 +262,7 @@ export default function ProductDetailPage() {
                     }}
                     aria-label={`Show video ${vIdx + 1}`}
                     aria-pressed={selectedMedia.type === "video" && selectedMedia.url === vid}
-                    className={`relative w-16 h-22 sm:w-20 sm:h-28 flex-shrink-0 border-2 transition-all overflow-hidden bg-black/90 cursor-pointer group/vid ${
+                    className={`relative w-16 h-22 sm:w-18 sm:h-25 flex-shrink-0 border-2 transition-all overflow-hidden bg-black/90 cursor-pointer group/vid ${
                       selectedMedia.type === "video" && selectedMedia.url === vid
                         ? "border-[#C9A96E] shadow-sm"
                         : "border-transparent opacity-75 hover:opacity-100"
@@ -294,7 +294,7 @@ export default function ProductDetailPage() {
             )}
 
             {/* Main Media Viewport */}
-            <div className="flex-1 md:self-start relative aspect-[3/4] bg-[#F2EDE6] overflow-hidden border border-[#E0D8CE] shadow-sm group flex items-center justify-center">
+            <div className="max-md:w-full md:h-(--photo-h) md:self-start relative aspect-[3/4] bg-[#F2EDE6] overflow-hidden border border-[#E0D8CE] shadow-sm group flex items-center justify-center">
               {selectedMedia.type === "video" ? (
                 videoError ? (
                   <div className="w-full h-full bg-[#1C1814] text-[#FAF8F5] flex flex-col items-center justify-center p-8 text-center">
@@ -401,7 +401,7 @@ export default function ProductDetailPage() {
               </h1>
 
               {/* Price / Price on Request */}
-              <div className="mb-6 pb-6 border-b border-[#E0D8CE]">
+              <div className="mb-4 pb-4 border-b border-[#E0D8CE]">
                 {product.priceDisplayMode === "fixed_price" && product.price ? (
                   <div className="flex items-baseline gap-2">
                     <span className="text-2xl font-semibold text-[#1C1814]">
@@ -424,14 +424,14 @@ export default function ProductDetailPage() {
               {/* Description */}
               {product.description && (
                 <div className="mb-6">
-                  <p className="text-[#6B5B4E] text-sm md:text-base leading-relaxed whitespace-pre-line">
+                  <p className="text-[#6B5B4E] text-sm lg:text-[0.9375rem] leading-relaxed whitespace-pre-line">
                     {product.description}
                   </p>
                 </div>
               )}
 
               {/* Specifications Matrix */}
-              <div className="bg-[#F2EDE6]/60 border border-[#E0D8CE] p-4 sm:p-5 mb-8 space-y-3 text-xs sm:text-sm">
+              <div className="bg-[#F2EDE6]/60 border border-[#E0D8CE] p-4 mb-6 space-y-2.5 text-xs sm:text-sm">
                 {product.fabric && (
                   <div className="flex justify-between items-baseline gap-3 border-b border-[#E0D8CE]/50 pb-2">
                     <span className="text-text-muted shrink-0">Fabric:</span>
@@ -461,12 +461,12 @@ export default function ProductDetailPage() {
               </div>
 
               {/* Action Buttons */}
-              <div className="space-y-3 mb-8">
+              <div className="space-y-3 mb-6">
                 <Link
                   to={`/appointments?product=${product.id}&collection=${encodeURIComponent(
                     product.category
                   )}&productName=${encodeURIComponent(product.name)}`}
-                  className="btn-gold w-full text-center flex items-center justify-center gap-2 py-4"
+                  className="btn-gold w-full text-center flex items-center justify-center gap-2 whitespace-normal"
                 >
                   <Calendar size={18} />
                   Book Private Home Appointment to View
@@ -476,7 +476,7 @@ export default function ProductDetailPage() {
                   href={WHATSAPP_URL(whatsappMessage)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="btn-outline w-full text-center flex items-center justify-center gap-2 py-3.5 bg-white hover:bg-[#25D366] hover:text-white hover:border-[#25D366] transition-colors"
+                  className="btn-outline w-full text-center flex items-center justify-center gap-2 whitespace-normal bg-white hover:bg-[#25D366] hover:text-white hover:border-[#25D366] transition-colors"
                 >
                   <MessageCircle size={18} />
                   Enquire on WhatsApp Directly
@@ -504,8 +504,8 @@ export default function ProductDetailPage() {
 
         {/* Related Creations */}
         {relatedProducts.length > 0 && (
-          <div className="mt-24 pt-12 border-t border-[#E0D8CE]">
-            <div className="text-center mb-10">
+          <div className="mt-14 pt-10 border-t border-[#E0D8CE]">
+            <div className="text-center mb-7">
               <p className="section-label mb-2">Complements</p>
               <h2
                 className="text-display-sm text-[#1C1814]"

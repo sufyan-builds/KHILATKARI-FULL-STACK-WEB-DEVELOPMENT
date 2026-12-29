@@ -11,6 +11,8 @@ export default defineConfig(async () => {
       }),
     ],
     test: {
-    include: ["test/**/*.test.ts"], setupFiles: ["./test/apply-migrations.ts"] },
+    include: ["test/**/*.test.ts"], setupFiles: ["./test/apply-migrations.ts"],
+      testTimeout: 20_000, // password hashing is slow on purpose, and slower on a busy laptop
+    },
   };
 });

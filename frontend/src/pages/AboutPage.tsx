@@ -122,7 +122,7 @@ export default function AboutPage() {
   return (
     <div className="min-h-screen bg-[#FAF8F5]">
       {/* Editorial Hero */}
-      <section className="relative py-20 md:py-28 bg-[#F2EDE6] border-b border-[#E0D8CE]">
+      <section className="relative section-y bg-[#F2EDE6] border-b border-[#E0D8CE]">
         <div className="container-main max-w-4xl text-center">
           <p className="section-label mb-3">The KhilatKari Story</p>
           <h1
@@ -133,17 +133,17 @@ export default function AboutPage() {
             <span className="block italic font-normal text-[#9B773E]"> {heroHeadlineItalic}</span>
           </h1>
           <div className="divider-gold" />
-          <p className="text-[#6B5B4E] max-w-2xl mx-auto mt-6 text-base md:text-lg leading-relaxed">
+          <p className="text-[#6B5B4E] max-w-2xl mx-auto mt-5 text-base leading-relaxed">
             {heroIntroText}
           </p>
         </div>
       </section>
 
       {/* Story & Philosophy Section */}
-      <section className="py-20 md:py-28 container-main">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+      <section className="section-y container-main">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
           {/* Images Grid — 4 independent slots */}
-          <div className="lg:col-span-6 grid grid-cols-2 gap-3 sm:gap-4">
+          <div className="lg:col-span-6 w-full mx-auto lg:max-w-[clamp(24rem,78svh,34rem)] grid grid-cols-2 gap-3 sm:gap-4">
             <div className="space-y-3 sm:space-y-4">
               <CollageImg
                 slot={cms?.collageImage1}
@@ -193,7 +193,7 @@ export default function AboutPage() {
               {philosophyPara3}
             </p>
 
-            <div className="flex flex-col sm:flex-row gap-3 sm:gap-4">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 sm:gap-4">
               <Link to="/appointments" className="btn-gold">
                 Schedule a Consultation <ArrowRight size={16} />
               </Link>
@@ -206,9 +206,9 @@ export default function AboutPage() {
       </section>
 
       {/* The Crafts — hardcoded (craft terminology, unlikely to change) */}
-      <section className="py-20 bg-[#F2EDE6] border-y border-[#E0D8CE]">
+      <section className="section-y bg-[#F2EDE6] border-y border-[#E0D8CE]">
         <div className="container-main">
-          <div className="text-center max-w-3xl mx-auto mb-16">
+          <div className="text-center max-w-3xl mx-auto mb-8 md:mb-10">
             <p className="section-label mb-3">Artistry &amp; Technique</p>
             <h2
               className="text-display-md text-[#1C1814]"
@@ -219,8 +219,8 @@ export default function AboutPage() {
             <div className="divider-gold" />
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-            <div className="bg-white p-8 border border-[#E0D8CE] shadow-xs">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="bg-white p-6 border border-[#E0D8CE] shadow-xs">
               <span className="text-xs uppercase tracking-widest text-gold-text font-semibold block mb-2">
                 Technique 01
               </span>
@@ -232,7 +232,7 @@ export default function AboutPage() {
               </p>
             </div>
 
-            <div className="bg-white p-8 border border-[#E0D8CE] shadow-xs">
+            <div className="bg-white p-6 border border-[#E0D8CE] shadow-xs">
               <span className="text-xs uppercase tracking-widest text-gold-text font-semibold block mb-2">
                 Technique 02
               </span>
@@ -244,7 +244,7 @@ export default function AboutPage() {
               </p>
             </div>
 
-            <div className="bg-white p-8 border border-[#E0D8CE] shadow-xs">
+            <div className="bg-white p-6 border border-[#E0D8CE] shadow-xs">
               <span className="text-xs uppercase tracking-widest text-gold-text font-semibold block mb-2">
                 Technique 03
               </span>
@@ -260,8 +260,8 @@ export default function AboutPage() {
       </section>
 
       {/* Values Grid — hardcoded (brand promise cards) */}
-      <section className="py-20 md:py-28 container-main">
-        <div className="text-center max-w-3xl mx-auto mb-16">
+      <section className="section-y container-main">
+        <div className="text-center max-w-3xl mx-auto mb-8 md:mb-10">
           <p className="section-label mb-3">Our Standards</p>
           <h2
             className="text-display-md text-[#1C1814]"
@@ -272,7 +272,7 @@ export default function AboutPage() {
           <div className="divider-gold" />
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
           {values.map((v, i) => (
             <div key={i} className="p-6 border border-[#E0D8CE] bg-white">
               <div className="mb-4">{v.icon}</div>
@@ -286,7 +286,7 @@ export default function AboutPage() {
       </section>
 
       {/* Service Area Ribbon */}
-      <section className="py-12 bg-[#1C1814] text-[#FAF8F5]">
+      <section className="py-9 bg-[#1C1814] text-[#FAF8F5]">
         <div className="container-main text-center">
           <p className="text-xs uppercase tracking-[0.2em] text-[#C9A96E] mb-3">
             In-Home Services Available Throughout
@@ -302,7 +302,7 @@ export default function AboutPage() {
       </section>
 
       {/* Bottom CTA */}
-      <section className="py-20 container-main text-center">
+      <section className="section-y container-main text-center">
         <h2
           className="text-display-md text-[#1C1814] mb-4"
           style={{ fontFamily: "var(--font-display)" }}

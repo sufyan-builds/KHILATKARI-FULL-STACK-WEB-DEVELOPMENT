@@ -496,7 +496,7 @@ export default function VisualsAdminPage() {
   const currentItem = getActiveItem();
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto pb-16">
+    <div className="space-y-4 max-w-7xl mx-auto pb-16">
       <PageHead title="Pages and visuals" note="Photos, videos, texts and framing for the homepage, the About page and the Collections page. Changes go live when you save.">
         <button type="button" onClick={handleReset} disabled={saving} className="btn-outline btn-sm">
           <RotateCcw size={14} aria-hidden /> Restore originals
@@ -606,9 +606,9 @@ export default function VisualsAdminPage() {
 
       {/* Main Two-Column Layout: Live Preview on Left, Controls on Right */}
       {currentItem && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Left: Frame Preview (7 Cols) */}
-          <div className="lg:col-span-7 bg-white p-5 rounded-xs border border-[#E0D8CE] shadow-xs space-y-3">
+          <div className="lg:col-span-7 lg:sticky lg:top-4 bg-white p-4 rounded-xs border border-[#E0D8CE] shadow-xs space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs uppercase tracking-wider font-semibold text-[#1C1814] flex items-center gap-1.5">
                 <Sparkles size={14} className="text-[#C9A96E]" />
@@ -741,7 +741,7 @@ export default function VisualsAdminPage() {
           </div>
 
           {/* Right: Controls & Adjustments (5 Cols) */}
-          <div className="lg:col-span-5 bg-white p-6 rounded-xs border border-[#E0D8CE] shadow-xs space-y-6">
+          <div className="lg:col-span-5 bg-white p-4 sm:p-5 rounded-xs border border-[#E0D8CE] shadow-xs space-y-6">
             <h2 className="text-xs uppercase tracking-wider font-semibold text-[#1C1814] border-b border-[#E0D8CE] pb-3">
               Positioning &amp; Framing Controls
             </h2>
@@ -909,7 +909,7 @@ export default function VisualsAdminPage() {
             <button
               type="button"
               onClick={handleResetPosition}
-              className="text-xs text-text-muted hover:text-[#1C1814] underline flex items-center gap-1 cursor-pointer"
+              className="tap text-xs text-text-muted hover:text-[#1C1814] underline flex items-center gap-1 cursor-pointer"
             >
               <RotateCcw size={12} /> Reset this image's positioning to default
             </button>
@@ -926,7 +926,7 @@ export default function VisualsAdminPage() {
                   type="button"
                   onClick={() => videoFileInputRef.current?.click()}
                   disabled={uploading}
-                  className="w-full btn-outline btn-sm flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="w-full btn-outline btn-sm px-3! whitespace-normal! flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   {uploading ? (
                     <>
@@ -985,14 +985,14 @@ export default function VisualsAdminPage() {
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
                       disabled={uploading}
-                      className="btn-outline btn-sm flex items-center justify-center gap-1 cursor-pointer"
+                      className="btn-outline btn-sm px-3! whitespace-normal! flex items-center justify-center gap-1 cursor-pointer"
                     >
                       <Upload size={12} /> Poster from PC
                     </button>
                     <button
                       type="button"
                       onClick={() => setShowCatalogModal(true)}
-                      className="btn-outline btn-sm flex items-center justify-center gap-1 cursor-pointer"
+                      className="btn-outline btn-sm px-3! whitespace-normal! flex items-center justify-center gap-1 cursor-pointer"
                     >
                       <ImageIcon size={12} /> Choose Model
                     </button>
@@ -1022,7 +1022,7 @@ export default function VisualsAdminPage() {
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
                     disabled={uploading}
-                    className="btn-outline btn-sm flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="btn-outline btn-sm px-3! whitespace-normal! flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     {uploading ? (
                       <>
@@ -1037,7 +1037,7 @@ export default function VisualsAdminPage() {
                   <button
                     type="button"
                     onClick={() => setShowCatalogModal(true)}
-                    className="btn-outline btn-sm flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="btn-outline btn-sm px-3! whitespace-normal! flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <ImageIcon size={13} /> Choose Model
                   </button>
@@ -1226,7 +1226,7 @@ export default function VisualsAdminPage() {
       {/* Model Photoshoot Catalog Quick Picker Modal */}
       {showCatalogModal && (
         <div ref={catalogBox} role="dialog" aria-modal="true" aria-label="Choose from the photoshoot" className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="bg-white max-w-2xl w-full p-6 rounded-xs shadow-xl space-y-4 max-h-[85vh] flex flex-col">
+          <div className="bg-white max-w-2xl w-full p-6 rounded-xs shadow-xl space-y-4 max-h-[85dvh] flex flex-col">
             <div className="flex items-center justify-between border-b border-[#E0D8CE] pb-3">
               <h2
                 className="text-lg font-semibold text-[#1C1814]"

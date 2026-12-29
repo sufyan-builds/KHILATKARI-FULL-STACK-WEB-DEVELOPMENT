@@ -49,7 +49,7 @@ function loadScript(): Promise<TurnstileApi> {
 export function useTurnstile(action: "booking" | "login") {
   const box = useRef<HTMLDivElement>(null);
   const id = useRef<string | null>(null);
-  const [siteKey, setSiteKey] = useState<string | null>(null);
+  const [siteKey, setSiteKey] = useState<string | null | undefined>(undefined); // undefined: not known yet
   const [token, setToken] = useState("");
   const [failed, setFailed] = useState(false);
 
@@ -57,7 +57,7 @@ export function useTurnstile(action: "booking" | "login") {
     let gone = false;
     loadSiteKey()
       .then((k) => !gone && setSiteKey(k))
-      .catch(() => {}); // the server still decides; the form shows its answer
+      .catch(() => !gone && setSiteKey(null)); // the server still decides; the form shows its answer
     return () => {
       gone = true;
     };
@@ -101,7 +101,8 @@ export function useTurnstile(action: "booking" | "login") {
     if (id.current) window.turnstile?.reset(id.current);
   }, []);
 
-  const widget = siteKey ? (
+  // The space is there from the start. If it appeared later, the button would move away under a finger or mouse.
+  const widget = siteKey !== null ? (
     <div>
       <div ref={box} className="min-h-[65px]" data-testid="turnstile" />
       {failed && (
@@ -113,5 +114,5 @@ export function useTurnstile(action: "booking" | "login") {
     </div>
   ) : null;
 
-  return { widget, token: token || undefined, waiting: !!siteKey && !token, reset };
+  return { widget, token: token || undefined, waiting: siteKey !== null && !token, reset };
 }

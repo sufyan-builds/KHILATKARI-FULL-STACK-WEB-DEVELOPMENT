@@ -49,7 +49,7 @@ export function AdminFeedback() {
 
   return (
     <>
-      <div className="fixed bottom-4 right-4 left-4 sm:left-auto z-[60] grid gap-2 sm:w-96" role="status" aria-live="polite">
+      <div className="fixed float-safe left-4 sm:left-auto z-[60] grid gap-2 sm:w-96" role="status" aria-live="polite">
         {toasts.map((t) => (
           <div key={t.id} className={`admin-toast ${t.kind === "error" ? "admin-toast-error" : ""}`}>
             {t.kind === "ok" ? <CheckCircle2 size={18} aria-hidden /> : <AlertCircle size={18} aria-hidden />}

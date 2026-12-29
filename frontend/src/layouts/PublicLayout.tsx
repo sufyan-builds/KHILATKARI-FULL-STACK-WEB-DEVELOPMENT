@@ -14,7 +14,7 @@ export default function PublicLayout() {
     <div className="min-h-screen flex flex-col">
       <a href="#main" className="skip-link">Skip to content</a>
       <Navbar />
-      <main id="main" tabIndex={-1} className="outline-none flex-1 pt-16 md:pt-20">
+      <main id="main" tabIndex={-1} className="outline-none flex-1 pt-(--header-h)">
         <Outlet />
       </main>
       <Footer />

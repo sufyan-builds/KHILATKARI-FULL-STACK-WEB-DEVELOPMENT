@@ -217,7 +217,7 @@ export default function HomePage() {
 
         return (
           <section
-            className="on-dark relative bg-[#1C1814] min-h-[500px] sm:min-h-[520px] md:min-h-[560px] h-auto sm:h-[75vh] md:h-[82vh] max-h-none sm:max-h-[740px] overflow-hidden flex items-center"
+            className="on-dark relative bg-[#1C1814] min-h-[min(500px,calc(100svh-var(--header-h)))] md:min-h-[clamp(22rem,calc(100svh-var(--header-h)-3.25rem),46rem)] overflow-hidden flex items-center touch-pan-y"
             id="hero"
             aria-roledescription="carousel"
             aria-label="Featured collections showcase"
@@ -304,7 +304,7 @@ export default function HomePage() {
             <div className="absolute inset-0 bg-gradient-to-r from-[#1C1814]/85 via-[#1C1814]/45 to-transparent" />
 
             {/* Content */}
-            <div className="relative z-10 w-full container-main flex flex-col justify-center py-12 pb-16 sm:py-0">
+            <div className="relative z-10 w-full container-main self-stretch flex flex-col justify-end pt-12 short:pt-6 pb-[clamp(4rem,15svh,9rem)]">
               <div className="max-w-2xl">
                 <div className="flex items-center gap-2 mb-2 sm:mb-3">
                   <p className="section-label text-[#C9A96E] tracking-[0.25em] text-[0.75rem] sm:text-xs">
@@ -319,35 +319,46 @@ export default function HomePage() {
                   </span>
                 </div>
 
-                <h1
-                  className="text-display-lg sm:text-display-xl text-white mb-2.5 sm:mb-4 leading-tight"
-                  style={{ fontFamily: "var(--font-display)" }}
-                >
-                  {activeSlide?.title ? (
-                    activeSlide.title
-                  ) : (
-                    <>
-                      Heritage in
-                      <span className="block italic font-normal text-[#E8D5A8]"> Every Stitch.</span>
-                    </>
-                  )}
-                </h1>
+                {/* As tall as the longest slide, so the buttons and the page below keep their place when slides change */}
+                <div className="grid items-end mb-6">
+                  {validHeroSlides.map((slide, i) => (
+                    <div key={i} aria-hidden="true" className="invisible col-start-1 row-start-1">
+                      <div className="text-display-lg mb-2.5 sm:mb-4 leading-tight" style={{ fontFamily: "var(--font-display)" }}>{slide.title}</div>
+                      <div className="text-sm sm:text-base xl:text-[1.0625rem] leading-relaxed max-w-lg line-clamp-4 sm:line-clamp-none">{slide.subtitle}</div>
+                    </div>
+                  ))}
+                  <div className="col-start-1 row-start-1">
+                    <h1
+                      className="text-display-lg sm:text-display-xl text-white mb-2.5 sm:mb-4 leading-tight"
+                      style={{ fontFamily: "var(--font-display)" }}
+                    >
+                      {activeSlide?.title ? (
+                        activeSlide.title
+                      ) : (
+                        <>
+                          Heritage in
+                          <span className="block italic font-normal text-[#E8D5A8]"> Every Stitch.</span>
+                        </>
+                      )}
+                    </h1>
 
-                <p className="text-[#D4C8BC] text-xs sm:text-base md:text-lg leading-relaxed mb-6 sm:mb-8 max-w-lg line-clamp-4 sm:line-clamp-none">
-                  {activeSlide?.subtitle ||
-                    "Handcrafted South Asian traditional wear — Chikankari, Kamdani, Bridal & more — presented through an exclusive private appointment experience in Lahore, Islamabad, Rawalpindi, and Peshawar."}
-                </p>
+                    <p className="text-[#D4C8BC] text-sm sm:text-base xl:text-[1.0625rem] leading-relaxed max-w-lg line-clamp-4 sm:line-clamp-none">
+                      {activeSlide?.subtitle ||
+                        "Handcrafted South Asian traditional wear — Chikankari, Kamdani, Bridal & more — presented through an exclusive private appointment experience in Lahore, Islamabad, Rawalpindi, and Peshawar."}
+                    </p>
+                  </div>
+                </div>
 
                 <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-4">
                   <Link
                     to="/appointments"
-                    className="btn-gold py-2.5 sm:py-3.5 px-5 sm:px-6 text-xs sm:text-sm"
+                    className="btn-gold px-5 sm:px-6 text-xs sm:text-[0.8125rem]"
                   >
                     <span>Book a Private Appointment</span> <ArrowRight size={15} className="shrink-0" />
                   </Link>
                   <Link
                     to="/collections"
-                    className="btn-outline border-white! text-white! hover:bg-white! hover:text-[#1C1814]! py-2.5 sm:py-3.5 px-5 sm:px-6 text-xs sm:text-sm"
+                    className="btn-outline border-white! text-white! hover:bg-white! hover:text-[#1C1814]! px-5 sm:px-6 text-xs sm:text-[0.8125rem]"
                   >
                     Explore the Collection
                   </Link>
@@ -357,7 +368,7 @@ export default function HomePage() {
 
             {/* Slide indicators with accessible touch targets */}
             {validHeroSlides.length > 1 && (
-              <div className="absolute bottom-3 sm:bottom-5 left-1/2 -translate-x-1/2 flex items-center gap-1 z-10">
+              <div className="absolute bottom-3 sm:bottom-5 left-3 sm:left-1/2 sm:-translate-x-1/2 flex items-center gap-1 z-10">
                 {validHeroSlides.map((_, i) => (
                   <button
                     key={i}
@@ -400,7 +411,7 @@ export default function HomePage() {
               href={WHATSAPP_URL("Hello! I'd like to book an appointment.")}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-white hover:text-[#C9A96E] transition-colors"
+              className="tap text-white hover:text-[#C9A96E] transition-colors"
             >
               WhatsApp: {BRAND.whatsappDisplay}
             </a>
@@ -409,9 +420,9 @@ export default function HomePage() {
       </section>
 
       {/* ── FEATURED COLLECTIONS ──────────────────── */}
-      <section className="py-16 md:py-24 bg-[#FAF8F5]" id="collections">
+      <section className="section-y bg-[#FAF8F5]" id="collections">
         <div className="container-main">
-          <div className="text-center mb-10 sm:mb-14">
+          <div className="text-center mb-8 md:mb-10">
             <p className="section-label mb-2 sm:mb-3">Our Specialities</p>
             <h2 className="text-display-md text-[#1C1814]" style={{ fontFamily: "var(--font-display)" }}>
               Explore the Collection
@@ -512,9 +523,9 @@ export default function HomePage() {
       </section>
 
       {/* ── FEATURED PRODUCTS ─────────────────────── */}
-      <section className="py-20 md:py-28 bg-[#F2EDE6]" id="featured-products">
+      <section className="section-y bg-[#F2EDE6]" id="featured-products">
         <div className="container-main">
-          <div className="text-center mb-14">
+          <div className="text-center mb-8 md:mb-10">
             <p className="section-label mb-3">Curated Selection</p>
             <h2 className="text-display-md text-[#1C1814]" style={{ fontFamily: "var(--font-display)" }}>
               Featured Pieces
@@ -557,14 +568,14 @@ export default function HomePage() {
       </section>
 
       {/* ── HOW IT WORKS ──────────────────────────── */}
-      <section className="py-20 md:py-28 bg-[#FAF8F5]" id="how-it-works">
+      <section className="section-y bg-[#FAF8F5]" id="how-it-works">
         <div className="container-main">
-          <div className="grid lg:grid-cols-2 gap-16 items-center">
+          <div className="grid lg:grid-cols-[5fr_7fr] gap-8 lg:gap-14 items-center">
             {/* Image / Video side */}
             {(() => {
               if (loadingContent) {
                 return (
-                  <div className="relative overflow-hidden aspect-[4/5] bg-[#E8E0D5] animate-pulse rounded-xs" />
+                  <div className="relative overflow-hidden aspect-[4/5] w-full max-w-[clamp(18rem,68svh,30rem)] mx-auto bg-[#E8E0D5] animate-pulse rounded-xs" />
                 );
               }
 
@@ -579,7 +590,7 @@ export default function HomePage() {
               if (hasVideo && exp?.videoUrl) {
                 const expPosterSrc = exp.posterUrl || exp.imageUrl;
                 return (
-                  <div className="relative overflow-hidden aspect-[4/5] bg-[#F2EDE6]">
+                  <div className="relative overflow-hidden aspect-[4/5] w-full max-w-[clamp(18rem,68svh,30rem)] mx-auto bg-[#F2EDE6]">
                     <video
                       src={getMediaUrl(exp.videoUrl)}
                       poster={expPosterSrc ? getMediaUrl(expPosterSrc, 800) : undefined}
@@ -604,7 +615,7 @@ export default function HomePage() {
 
               if (hasImage && exp) {
                 return (
-                  <div className="relative overflow-hidden aspect-[4/5] bg-[#F2EDE6]">
+                  <div className="relative overflow-hidden aspect-[4/5] w-full max-w-[clamp(18rem,68svh,30rem)] mx-auto bg-[#F2EDE6]">
                     <img
                       {...getResponsiveImageProps(expFallbackSrc, "experience")}
                       alt={exp.title || "Private appointment experience"}
@@ -628,7 +639,7 @@ export default function HomePage() {
 
               // Placeholder / Empty state when no visual configured
               return (
-                <div className="relative overflow-hidden aspect-[4/5] bg-[#F2EDE6] border border-[#E0D8CE] flex flex-col items-center justify-center p-8 text-center">
+                <div className="relative overflow-hidden aspect-[4/5] w-full max-w-[clamp(18rem,68svh,30rem)] mx-auto bg-[#F2EDE6] border border-[#E0D8CE] flex flex-col items-center justify-center p-8 text-center">
                   <div className="w-16 h-16 rounded-full border border-[#C9A96E]/50 flex items-center justify-center text-gold-text mb-4 font-serif text-lg font-semibold">
                     KK
                   </div>
@@ -651,11 +662,11 @@ export default function HomePage() {
                 A Private Shopping Experience,
                 <span className="block italic font-normal"> Tailored for You.</span>
               </h2>
-              <p className="text-[#6B5B4E] leading-relaxed mb-10">
+              <p className="text-[#6B5B4E] leading-relaxed mb-6">
                 We believe luxury shopping should feel personal. Every appointment is a private, unhurried experience where you can explore our full collection at your own pace.
               </p>
 
-              <div className="space-y-6">
+              <div className="space-y-4">
                 {APPOINTMENT_PROCESS.map((step) => (
                   <div key={step.step} className="flex gap-5 items-start">
                     <span
@@ -672,7 +683,7 @@ export default function HomePage() {
                 ))}
               </div>
 
-              <div className="mt-10">
+              <div className="mt-7">
                 <Link to="/appointments" className="btn-primary">
                   Request an Appointment <ArrowRight size={15} />
                 </Link>
@@ -748,7 +759,7 @@ export default function HomePage() {
       })()}
 
       {/* ── ABOUT SNIPPET ─────────────────────────── */}
-      <section className="py-16 md:py-24 bg-[#F2EDE6]" id="about-snippet">
+      <section className="section-y bg-[#F2EDE6]" id="about-snippet">
         <div className="container-main max-w-3xl text-center">
           <p className="section-label mb-2 sm:mb-3">Our Story</p>
           <h2
@@ -758,10 +769,10 @@ export default function HomePage() {
             Craftsmanship That Speaks
           </h2>
           <div className="divider-gold" />
-          <p className="text-[#6B5B4E] leading-relaxed mt-4 sm:mt-6 mb-4 sm:mb-6 text-sm sm:text-base md:text-lg">
+          <p className="text-[#6B5B4E] leading-relaxed mt-4 sm:mt-6 mb-4 sm:mb-6 text-sm sm:text-base">
             {homepageContent?.aboutPage?.heroIntroText || "KhilatKari celebrates the beauty of traditional South Asian craftsmanship through carefully handcrafted clothing and textiles. Every piece in our collection is created with timeless artistry — from delicate Kamdani and Mukesh work to intricate Gota embellishments and bridal craftsmanship."}
           </p>
-          <p className="text-[#6B5B4E] leading-relaxed mb-8 sm:mb-10 text-xs sm:text-sm md:text-base">
+          <p className="text-[#6B5B4E] leading-relaxed mb-8 sm:mb-10 text-sm">
             We bring a curated selection of the finest traditional wear to your doorstep through our exclusive private appointment service, available across Lahore, Islamabad, Rawalpindi, and Peshawar.
           </p>
           <Link to="/about" className="btn-outline">
@@ -771,7 +782,7 @@ export default function HomePage() {
       </section>
 
       {/* ── SERVICE CITIES ────────────────────────── */}
-      <section className="py-12 md:py-16 bg-[#FAF8F5] border-y border-[#E0D8CE]" id="cities">
+      <section className="py-8 md:py-10 bg-[#FAF8F5] border-y border-[#E0D8CE]" id="cities">
         <div className="container-main">
           <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-6 md:gap-10">
             <p className="w-full sm:w-auto text-center sm:text-left text-[0.75rem] sm:text-xs tracking-[0.18em] uppercase text-text-muted font-medium sm:mr-2">
@@ -796,7 +807,7 @@ export default function HomePage() {
       {(() => {
         if (loadingContent) {
           return (
-            <section className="py-28 md:py-40 bg-[#1C1814] animate-pulse" id="final-cta">
+            <section className="section-y-lg bg-[#1C1814] animate-pulse" id="final-cta">
               <div className="container-main max-w-xl mx-auto text-center space-y-4">
                 <div className="h-4 w-32 bg-[#C9A96E]/20 mx-auto rounded-xs" />
                 <div className="h-10 w-3/4 bg-white/10 mx-auto rounded-xs" />
@@ -824,7 +835,7 @@ export default function HomePage() {
 
         return (
           <section
-            className={`relative py-16 sm:py-24 md:py-36 overflow-hidden ${
+            className={`relative section-y-lg overflow-hidden ${
               hasBg ? "bg-[#1C1814]" : "bg-gradient-to-r from-[#1C1814] via-[#2A231C] to-[#1C1814] border-t border-[#C9A96E]/20"
             }`}
             id="final-cta"

@@ -89,15 +89,15 @@ export default function AdminLoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#1C1814] flex flex-col justify-center items-center px-4 py-12">
+    <div className="min-h-screen bg-[#1C1814] flex flex-col justify-center items-center px-4 py-8 short:py-3">
       {/* Container */}
-      <div className="w-full max-w-md bg-[#FAF8F5] border border-[#C9A96E]/40 p-8 md:p-10 shadow-2xl relative">
+      <div className="w-full max-w-md bg-[#FAF8F5] border border-[#C9A96E]/40 p-6 sm:p-8 short:py-5 shadow-2xl relative">
         {/* Top Gold Accent */}
         <div className="absolute -top-[1px] left-0 right-0 h-1 bg-gradient-to-r from-transparent via-[#C9A96E] to-transparent" />
 
         {/* Brand Header */}
-        <div className="text-center mb-8">
-          <div className="w-16 h-16 mx-auto mb-4 rounded-full overflow-hidden border border-[#C9A96E]/50 shadow-md flex items-center justify-center bg-[#FAF8F5]">
+        <div className="text-center mb-6 short:mb-3">
+          <div className="w-16 h-16 mx-auto mb-4 short:w-11 short:h-11 short:mb-1.5 rounded-full overflow-hidden border border-[#C9A96E]/50 shadow-md flex items-center justify-center bg-[#FAF8F5]">
             <picture className="w-full h-full flex items-center justify-center">
               <source srcSet="/images/logo-circle.webp" type="image/webp" />
               <img
@@ -155,7 +155,7 @@ export default function AdminLoginPage() {
         )}
 
         {/* Login Form */}
-        <form onSubmit={handleSubmit} className="space-y-5">
+        <form onSubmit={handleSubmit} className="space-y-5 short:space-y-3">
           <div>
             <label
               htmlFor="admin-username"
@@ -209,7 +209,7 @@ export default function AdminLoginPage() {
           <button
             type="submit"
             disabled={loading || check.waiting}
-            className="btn-primary w-full py-3.5 text-center flex items-center justify-center gap-2 mt-6 cursor-pointer"
+            className="btn-primary w-full text-center flex items-center justify-center gap-2 cursor-pointer"
           >
             {loading ? (
               <span>Authenticating...</span>
@@ -222,10 +222,10 @@ export default function AdminLoginPage() {
           </button>
         </form>
 
-        <div className="mt-8 pt-6 border-t border-[#E0D8CE] text-center">
+        <div className="mt-6 pt-5 short:mt-3 short:pt-3 border-t border-[#E0D8CE] text-center">
           <Link
             to="/"
-            className="text-xs text-text-muted hover:text-[#1C1814] transition-colors tracking-wide"
+            className="tap text-xs text-text-muted hover:text-[#1C1814] transition-colors tracking-wide"
           >
             ← Return to KhilatKari Storefront
           </Link>

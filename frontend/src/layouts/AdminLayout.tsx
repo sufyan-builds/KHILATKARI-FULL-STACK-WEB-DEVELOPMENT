@@ -119,14 +119,14 @@ export default function AdminLayout() {
 
   const sidebar = (
     <>
-      <Link to="/admin" className="grid justify-items-center gap-2 pb-5 text-center">
-        <Logo className="w-16 h-16" eager />
+      <Link to="/admin" className="flex items-center gap-3 px-3 pb-4">
+        <Logo className="w-11 h-11" eager />
         <span className="font-display text-xl text-gold-light">KhilatKari</span>
       </Link>
-      <nav aria-label="Administration" className="grid gap-5">
+      <nav aria-label="Administration" className="grid gap-3">
         {GROUPS.map((group) => (
           <div key={group.title}>
-            <p className="px-3.5 pb-1.5 text-sm text-[#B5A596]">{group.title}</p>
+            <p className="px-3.5 pb-1 text-[0.8125rem] text-[#B5A596]">{group.title}</p>
             {group.items.map(({ to, label, icon: Icon, end }) => (
               <NavLink key={to} to={to} end={end} className="side-link">
                 <Icon size={18} aria-hidden />
@@ -142,7 +142,7 @@ export default function AdminLayout() {
           </div>
         ))}
       </nav>
-      <div className="mt-auto pt-5 border-t border-choc">
+      <div className="mt-auto pt-3 border-t border-choc">
         <NavLink to="/admin/account" className="side-link">
           <UserRound size={18} aria-hidden />
           <span className="truncate">{username}</span>
@@ -159,7 +159,7 @@ export default function AdminLayout() {
   );
 
   return (
-    <div className="admin-area min-h-screen bg-ivory lg:grid lg:grid-cols-[16rem_minmax(0,1fr)]">
+    <div className="admin-area safe-x min-h-screen bg-ivory lg:grid lg:grid-cols-[14rem_minmax(0,1fr)]">
       <a href="#admin-main" className="skip-link">Skip to content</a>
       {logoutError && (
         <p role="alert" className="fixed top-0 inset-x-0 z-50 bg-danger text-white text-center text-sm p-3">
@@ -167,11 +167,11 @@ export default function AdminLayout() {
         </p>
       )}
 
-      <aside className="on-dark hidden lg:flex sticky top-0 h-screen overflow-y-auto flex-col bg-choc-deep px-3 py-6">{sidebar}</aside>
+      <aside className="on-dark hidden lg:flex sticky top-0 h-dvh overflow-y-auto flex-col bg-choc-deep px-2.5 py-4">{sidebar}</aside>
 
       {mobileOpen && (
         <div className="on-dark fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
-          <div className="relative w-72 max-w-[85vw] overflow-y-auto flex flex-col bg-choc-deep px-3 py-6">
+          <div className="relative w-72 max-w-[85vw] overflow-y-auto flex flex-col bg-choc-deep pr-3 pl-[max(0.75rem,env(safe-area-inset-left))] pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
             <button ref={closeButton} type="button" onClick={() => setMobileOpen(false)} className="icon-btn absolute right-2 top-2 text-white" aria-label="Close menu">
               <X size={20} />
             </button>
@@ -182,14 +182,14 @@ export default function AdminLayout() {
       )}
 
       <div className="min-w-0">
-        <header className="lg:hidden sticky top-0 z-30 h-16 bg-white border-b border-border flex items-center gap-3 px-4">
+        <header className="lg:hidden sticky top-0 z-30 h-14 bg-white border-b border-border flex items-center gap-3 px-4">
           <button ref={menuButton} type="button" onClick={() => setMobileOpen(true)} className="icon-btn" aria-label="Open menu" aria-expanded={mobileOpen}>
             <Menu size={22} />
           </button>
           <Logo className="w-9 h-9" eager />
           <span className="font-display text-lg">KhilatKari</span>
         </header>
-        <main id="admin-main" tabIndex={-1} className="p-4 sm:p-6 lg:p-10 outline-none">
+        <main id="admin-main" tabIndex={-1} className="p-4 sm:p-6 max-lg:pb-20 lg:px-8 lg:py-6 outline-none">
           <Outlet />
         </main>
       </div>

@@ -408,21 +408,21 @@ export default function AddEditProductPage() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <div className="max-w-4xl mx-auto space-y-4">
       {/* Back link */}
       <Link
         to="/admin/products"
-        className="inline-flex items-center gap-1.5 text-sm text-text-secondary hover:text-text-primary"
+        className="py-2 -my-2 inline-flex items-center gap-1.5 text-sm text-text-secondary hover:text-text-primary"
       >
         <ArrowLeft size={14} aria-hidden /> Back to products
       </Link>
 
-      <div className="bg-white border border-[#E0D8CE] p-6 md:p-10 rounded-xs shadow-xs">
+      <div className="bg-white border border-[#E0D8CE] p-4 sm:p-6 lg:p-7 rounded-xs shadow-xs">
         <PageHead title={isEdit ? "Edit piece" : "Add a piece"} note="Name, price, craft details, photos and videos shown on the website." />
 
         {error && <p role="alert" className="notice-error mb-6">{error}</p>}
 
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form onSubmit={handleSubmit} className="space-y-4">
           {/* Title & Slug */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div>
@@ -864,12 +864,12 @@ export default function AddEditProductPage() {
                   <button
                     type="button"
                     onClick={() => setShowCatalogModal(true)}
-                    className="text-[0.75rem] text-gold-text hover:text-text-primary font-medium underline flex items-center gap-1 cursor-pointer"
+                    className="tap text-[0.75rem] text-gold-text hover:text-text-primary font-medium underline flex items-center gap-1 cursor-pointer"
                   >
                     <ImagePlus size={11} /> Browse All ({MODEL_CATALOG.length})
                   </button>
                 </div>
-                <div className="flex flex-wrap gap-1 max-h-20 overflow-y-auto pr-1">
+                <div className="flex flex-wrap gap-1 max-h-20 pointer-coarse:max-h-28 overflow-y-auto pr-1">
                   {MODEL_CATALOG.map((model) => {
                     const isAttached =
                       form.images.includes(model.cloudinaryUrl) ||
@@ -880,7 +880,7 @@ export default function AddEditProductPage() {
                         key={model.id}
                         onClick={() => (isAttached ? null : handleAddImage(model.cloudinaryUrl))}
                         disabled={isAttached}
-                        className={`text-[0.75rem] px-2 py-0.5 border rounded-xs transition-colors ${
+                        className={`text-[0.75rem] px-2 py-0.5 pointer-coarse:py-1.5 border rounded-xs transition-colors ${
                           isAttached
                             ? "bg-gray-200 text-gray-400 border-gray-300 cursor-not-allowed"
                             : "bg-white text-[#1C1814] border-[#E0D8CE] hover:border-[#C9A96E] cursor-pointer"
@@ -1179,7 +1179,7 @@ export default function AddEditProductPage() {
       {/* Model Photoshoot Catalog Quick Picker Modal */}
       {showCatalogModal && (
         <div ref={catalogBox} role="dialog" aria-modal="true" aria-label="Choose from the photoshoot" className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="bg-white max-w-2xl w-full p-6 rounded-xs shadow-xl space-y-4 max-h-[85vh] flex flex-col">
+          <div className="bg-white max-w-2xl w-full p-6 rounded-xs shadow-xl space-y-4 max-h-[85dvh] flex flex-col">
             <div className="flex items-center justify-between border-b border-[#E0D8CE] pb-3">
               <h2 className="text-base font-semibold text-[#1C1814]" style={{ fontFamily: "var(--font-display)" }}>
                 Choose Model Photos for Piece

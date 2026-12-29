@@ -49,6 +49,7 @@ test("admin pages say so when data cannot be loaded, and can retry", async ({ pa
 test("keyboard: skip link, menu and dialog", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("link", { name: "Skip to content" })).toBeFocused();
   await page.getByRole("button", { name: "Open menu" }).click();

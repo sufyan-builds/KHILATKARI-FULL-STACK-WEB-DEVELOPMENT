@@ -108,8 +108,8 @@ export default function ProductsAdminPage() {
   const featuredCount = products.filter((p) => p.featured).length;
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto">
-      <PageHead title="Products" note={loading ? "Loading the catalogue" : `${total} pieces in the boutique, ${featuredCount} featured on the homepage`}>
+    <div className="space-y-4 max-w-7xl mx-auto">
+      <PageHead title="Products" note={`${loading ? "–" : total} pieces in the boutique, ${loading ? "–" : featuredCount} featured on the homepage`}>
         <Link to="/admin/products/new" className="btn-primary btn-sm">
           <Plus size={16} aria-hidden /> Add a piece
         </Link>
@@ -126,7 +126,7 @@ export default function ProductsAdminPage() {
       )}
 
       {/* Filter Bar */}
-      <div className="bg-white border border-[#E0D8CE] p-4 rounded-xs flex items-center gap-3">
+      <div className="flex items-center gap-3">
         <div className="relative flex-1">
           <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted" />
           <input
@@ -161,18 +161,18 @@ export default function ProductsAdminPage() {
             <table className="stack-table w-full text-left text-xs">
               <thead className="bg-[#FAF8F5] border-b border-[#E0D8CE] uppercase tracking-wider text-text-muted">
                 <tr>
-                  <th className="py-3.5 px-5 font-semibold">Piece</th>
-                  <th className="py-3.5 px-5 font-semibold">Category</th>
-                  <th className="py-3.5 px-5 font-semibold">Fabric &amp; Craft</th>
-                  <th className="py-3.5 px-5 font-semibold">Pricing</th>
-                  <th className="py-3.5 px-5 font-semibold text-center">Status</th>
+                  <th className="py-2.5 px-2.5 first:pl-4 last:pr-4 font-semibold">Piece</th>
+                  <th className="py-2.5 px-2.5 first:pl-4 last:pr-4 font-semibold">Category</th>
+                  <th className="py-2.5 px-2.5 first:pl-4 last:pr-4 font-semibold">Fabric &amp; Craft</th>
+                  <th className="py-2.5 px-2.5 first:pl-4 last:pr-4 font-semibold">Pricing</th>
+                  <th className="py-2.5 px-2.5 first:pl-4 last:pr-4 font-semibold text-center">Status</th>
                   {/* ─── Featured column ─── */}
-                  <th className="py-3.5 px-5 font-semibold text-center">
+                  <th className="py-2.5 px-2.5 first:pl-4 last:pr-4 font-semibold text-center">
                     <span className="flex items-center justify-center gap-1">
                       <Star size={12} className="text-[#C9A96E]" /> Featured
                     </span>
                   </th>
-                  <th className="py-3.5 px-5 font-semibold text-right">Actions</th>
+                  <th className="py-2.5 px-2.5 first:pl-4 last:pr-4 font-semibold text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E0D8CE]">
@@ -182,7 +182,7 @@ export default function ProductsAdminPage() {
                     className={`hover:bg-[#FAF8F5]/80 transition-colors ${item.featured ? "bg-[#C9A96E]/5" : ""}`}
                   >
                     {/* Piece Thumbnail & Name */}
-                    <td className="py-4 px-5">
+                    <td className="py-2.5 px-2.5 first:pl-4 last:pr-4">
                       <div className="flex items-center gap-3">
                         <img
                           src={getMediaUrl(item.images?.[0] || "/images/placeholder.jpg", 160)}
@@ -190,13 +190,13 @@ export default function ProductsAdminPage() {
                           loading="lazy"
                           decoding="async"
                           onError={(e) => handleMediaImageError(e, item.images?.[0])}
-                          className="w-12 h-16 object-cover object-top border border-[#E0D8CE] rounded-xs flex-shrink-0"
+                          className="w-10 h-13 object-cover object-top border border-[#E0D8CE] rounded-xs flex-shrink-0"
                         />
-                        <div>
+                        <div className="min-w-0 xl:min-w-36">
                           <div className="font-semibold text-sm text-[#1C1814]">
                             {item.name}
                           </div>
-                          <div className="text-[0.75rem] text-text-muted mt-0.5">
+                          <div className="text-[0.75rem] text-text-muted mt-0.5 max-w-64 xl:max-w-48 xl:truncate" title={item.slug}>
                             {item.slug}
                           </div>
                         </div>
@@ -204,20 +204,20 @@ export default function ProductsAdminPage() {
                     </td>
 
                     {/* Category */}
-                    <td data-label="Category" className="py-4 px-5">
+                    <td data-label="Category" className="py-2.5 px-2.5 first:pl-4 last:pr-4">
                       <span className="px-2.5 py-1 bg-[#FAF8F5] border border-[#E0D8CE] text-[0.75rem] font-medium text-[#6B5B4E] uppercase tracking-wider">
                         {item.category}
                       </span>
                     </td>
 
                     {/* Fabric */}
-                    <td data-label="Fabric and craft" className="py-4 px-5 text-[#6B5B4E]">
-                      <div>{item.fabric || "—"}</div>
+                    <td data-label="Fabric and craft" className="py-2.5 px-2.5 first:pl-4 last:pr-4 text-[#6B5B4E]">
+                      <div className="xl:min-w-28">{item.fabric || "—"}</div>
                       <div className="text-[0.75rem] text-text-muted">{item.craftsmanship || "—"}</div>
                     </td>
 
                     {/* Price */}
-                    <td data-label="Price" className="py-4 px-5 text-[#1C1814] font-medium">
+                    <td data-label="Price" className="py-2.5 px-2.5 first:pl-4 last:pr-4 text-[#1C1814] font-medium">
                       {item.priceDisplayMode === "fixed_price" && item.price ? (
                         `PKR ${item.price.toLocaleString()}`
                       ) : (
@@ -228,7 +228,7 @@ export default function ProductsAdminPage() {
                     </td>
 
                     {/* Availability Status */}
-                    <td data-label="Status" className="py-4 px-5 text-center">
+                    <td data-label="Status" className="py-2.5 px-2.5 first:pl-4 last:pr-4 text-center">
                       {item.available ? (
                         <span className="inline-flex items-center gap-1 text-emerald-700 text-[0.75rem] font-medium">
                           <CheckCircle size={13} aria-hidden /> Active
@@ -241,7 +241,7 @@ export default function ProductsAdminPage() {
                     </td>
 
                     {/* Featured Toggle */}
-                    <td data-label="Homepage" className="py-4 px-5 text-center">
+                    <td data-label="Homepage" className="py-2.5 px-2.5 first:pl-4 last:pr-4 text-center">
                       <button
                         type="button"
                         onClick={() => handleToggleFeatured(item)}
@@ -267,7 +267,7 @@ export default function ProductsAdminPage() {
                     </td>
 
                     {/* Actions */}
-                    <td className="py-4 px-5 text-right">
+                    <td className="py-2.5 px-2.5 first:pl-4 last:pr-4 text-right">
                       <div className="flex items-center justify-end gap-2">
                         <Link to={`/products/${item.slug}`} target="_blank" rel="noopener noreferrer" className="icon-btn" aria-label={`View ${item.name} on the website`} title="View on website">
                           <ExternalLink size={16} aria-hidden />

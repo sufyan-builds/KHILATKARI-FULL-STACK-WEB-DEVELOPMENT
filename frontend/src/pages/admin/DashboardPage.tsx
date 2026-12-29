@@ -55,13 +55,13 @@ export default function DashboardPage() {
       {state === "failed" ? (
         <LoadError what="The dashboard" retry={refresh} />
       ) : (
-        <div aria-busy={state === "loading"} className="grid gap-10">
+        <div aria-busy={state === "loading"} className="grid gap-6">
           <section aria-labelledby="needs-you">
             <h2 id="needs-you" className="font-display text-xl mb-3">Needs you</h2>
             {!stats ? (
-              <div className="skeleton h-24" />
+              <div className="skeleton h-13.5 max-sm:h-18.5" />
             ) : attention.length === 0 ? (
-              <p className="panel p-6 text-sm text-text-secondary">Nothing is waiting. New appointment requests appear here.</p>
+              <p className="panel p-4 text-sm text-text-secondary">Nothing is waiting. New appointment requests appear here.</p>
             ) : (
               <ul className="panel divide-y divide-border">
                 {attention.map((x) => (
@@ -80,21 +80,21 @@ export default function DashboardPage() {
             )}
           </section>
 
-          <div className="grid gap-10 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
             <section aria-labelledby="latest">
               <div className="flex items-baseline justify-between gap-4 mb-3">
                 <h2 id="latest" className="font-display text-xl">Latest requests</h2>
-                <Link to={all} className="text-sm underline underline-offset-4">All appointments</Link>
+                <Link to={all} className="tap text-sm underline underline-offset-4">All appointments</Link>
               </div>
               {!recent ? (
                 <div className="skeleton h-64" />
               ) : recent.length === 0 ? (
-                <p className="panel p-6 text-sm text-text-secondary">No requests yet. Bookings made on the website appear here.</p>
+                <p className="panel p-4 text-sm text-text-secondary">No requests yet. Bookings made on the website appear here.</p>
               ) : (
                 <ul className="panel divide-y divide-border">
                   {recent.map((a) => (
                     <li key={a.id}>
-                      <Link to={`${all}?open=${a.id}`} className="flex flex-wrap items-baseline gap-x-5 gap-y-1 px-4 py-3.5 hover:bg-ivory">
+                      <Link to={`${all}?open=${a.id}`} className="flex flex-wrap items-baseline gap-x-5 gap-y-1 px-4 py-2.5 hover:bg-ivory">
                         <span className="flex-[1_1_11rem] min-w-0">
                           <span className="block font-semibold truncate">{a.customerName}</span>
                           <span className="block text-sm text-text-secondary truncate">{a.interestedPiece || a.collection}</span>
@@ -111,7 +111,7 @@ export default function DashboardPage() {
               )}
             </section>
 
-            <div className="grid gap-10 content-start">
+            <div className={`grid gap-6 content-start ${recent ? "" : "max-lg:hidden"}`}>
               <section aria-labelledby="numbers">
                 <h2 id="numbers" className="font-display text-xl mb-3">In numbers</h2>
                 <dl className="panel divide-y divide-border text-sm">
@@ -126,7 +126,7 @@ export default function DashboardPage() {
                       ["All appointments", stats?.totalAppointments, all],
                     ] as const
                   ).map(([label, n, to]) => (
-                    <div key={label} className="flex items-baseline justify-between gap-4 px-4 py-2.5">
+                    <div key={label} className="flex items-baseline justify-between gap-4 px-4 py-2">
                       <dt><Link to={to} className="hover:underline underline-offset-4">{label}</Link></dt>
                       <dd className="font-semibold tabular-nums">{figure(n)}</dd>
                     </div>
@@ -136,7 +136,7 @@ export default function DashboardPage() {
               <section aria-labelledby="cities">
                 <h2 id="cities" className="font-display text-xl mb-3">Requests by city</h2>
                 {cities.length === 0 ? (
-                  <p className="panel p-6 text-sm text-text-secondary">No requests yet.</p>
+                  <p className="panel p-4 text-sm text-text-secondary">No requests yet.</p>
                 ) : (
                   <dl className="panel p-4 grid gap-3 text-sm">
                     {cities.map(([city, n]) => (

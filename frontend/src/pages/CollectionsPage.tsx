@@ -148,7 +148,7 @@ export default function CollectionsPage() {
   return (
     <div className="min-h-screen bg-[#FAF8F5]">
       {/* Page header */}
-      <div className="bg-[#F2EDE6] border-b border-[#E0D8CE] py-14 md:py-20">
+      <div className="bg-[#F2EDE6] border-b border-[#E0D8CE] py-9 md:py-[clamp(1.75rem,5svh,4rem)]">
         <div className="container-main text-center">
           <p className="section-label mb-3">{cms?.label || "Private Lookbook"}</p>
           <h1
@@ -158,15 +158,15 @@ export default function CollectionsPage() {
             {cms?.heading || "The Collection"}
           </h1>
           <div className="divider-gold" />
-          <p className="text-[#6B5B4E] mt-4 max-w-md mx-auto text-sm leading-relaxed">
+          <p className="text-[#6B5B4E] mt-4 max-w-xl mx-auto text-sm leading-relaxed">
             {cms?.description || "Each piece is handcrafted and available for private viewing at your home. Browse, explore, then book an appointment to see them in person."}
           </p>
         </div>
       </div>
 
-      <div className="container-main py-8 md:py-12">
+      <div className="container-main py-6 md:py-8">
         {/* Search + Filter bar */}
-        <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 mb-6 sm:mb-8">
+        <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 mb-4 sm:mb-5">
           {/* Search */}
           <form onSubmit={handleSearch} className="form-group flex-1">
             <span className="form-input-icon">
@@ -203,7 +203,7 @@ export default function CollectionsPage() {
         </div>
 
         {/* Category filters — horizontally swipeable on mobile, wrapping on tablet/desktop */}
-        <div className="flex gap-2 overflow-x-auto pb-3 mb-8 sm:mb-10 -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap scrollbar-none">
+        <div className="flex gap-2 overflow-x-auto pb-3 mb-3 sm:mb-4 -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap scrollbar-none">
           {(() => {
             const filterList = [
               "All",
@@ -307,7 +307,7 @@ export default function CollectionsPage() {
 
         {/* Appointment CTA Banner */}
         {!loading && !error && products.length > 0 && (
-          <div className="mb-8 sm:mb-10 flex flex-col sm:flex-row items-center justify-between gap-4 bg-[#1C1814] text-[#FAF8F5] p-5 sm:p-6">
+          <div className="mb-6 flex flex-col sm:flex-row items-center justify-between gap-4 bg-[#1C1814] text-[#FAF8F5] p-5 sm:px-5 sm:py-3">
             <div className="text-center sm:text-left">
               <p className="text-xs uppercase tracking-[0.15em] text-[#C9A96E] font-semibold mb-1">Private Viewing Available</p>
               <p className="text-xs sm:text-sm text-[#D4C8BC]">Interested in a piece? We bring it to your home.</p>

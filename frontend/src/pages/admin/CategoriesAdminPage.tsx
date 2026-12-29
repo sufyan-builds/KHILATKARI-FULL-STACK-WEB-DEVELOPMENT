@@ -359,10 +359,10 @@ export default function CategoriesAdminPage() {
   const homepageCount = categories.filter((c) => c.featuredOnHomepage && c.isActive).length;
 
   return (
-    <div className="space-y-6 pb-16 max-w-7xl mx-auto">
+    <div className="space-y-4 pb-16 max-w-7xl mx-auto">
       <PageHead
         title="Categories"
-        note={loading ? "Loading categories" : `${totalCategories} categories, ${activeCount} visible on the website, ${homepageCount} shown on the homepage. Products, website filters and homepage cards all use this list.`}
+        note={`${loading ? "–" : totalCategories} categories, ${loading ? "–" : activeCount} visible on the website, ${loading ? "–" : homepageCount} shown on the homepage. Products, website filters and homepage cards all use this list.`}
       >
         <button type="button" onClick={handleOpenCreate} className="btn-primary btn-sm">
           <Plus size={16} aria-hidden /> Add a category
@@ -370,7 +370,7 @@ export default function CategoriesAdminPage() {
       </PageHead>
 
       {/* Search Bar */}
-      <div className="bg-white border border-[#E0D8CE] p-4">
+      <div>
         <div className="relative">
           <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted" />
           <input
@@ -402,20 +402,20 @@ export default function CategoriesAdminPage() {
             <table className="stack-table w-full text-left border-collapse text-xs sm:text-sm">
               <thead>
                 <tr className="bg-[#F2EDE6] text-[#6B5B4E] uppercase text-[0.75rem] tracking-wider border-b border-[#E0D8CE]">
-                  <th className="py-3.5 px-4 font-semibold">Visual</th>
-                  <th className="py-3.5 px-4 font-semibold">Category Name & Slug</th>
-                  <th className="py-3.5 px-4 font-semibold">Assigned Products</th>
-                  <th className="py-3.5 px-4 font-semibold">Homepage Card</th>
-                  <th className="py-3.5 px-4 font-semibold">Lookbook Order</th>
-                  <th className="py-3.5 px-4 font-semibold">Status</th>
-                  <th className="py-3.5 px-4 font-semibold text-right">Actions</th>
+                  <th className="py-2.5 px-3 font-semibold">Visual</th>
+                  <th className="py-2.5 px-3 font-semibold">Category Name & Slug</th>
+                  <th className="py-2.5 px-3 font-semibold">Assigned Products</th>
+                  <th className="py-2.5 px-3 font-semibold">Homepage Card</th>
+                  <th className="py-2.5 px-3 font-semibold">Lookbook Order</th>
+                  <th className="py-2.5 px-3 font-semibold">Status</th>
+                  <th className="py-2.5 px-3 font-semibold text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E0D8CE]">
                 {filtered.map((cat) => (
                   <tr key={cat.id} className="hover:bg-[#FAF8F5] transition-colors">
                     {/* Visual Cover Thumbnail */}
-                    <td className="py-3.5 px-4 w-20">
+                    <td className="py-2.5 px-3 w-20">
                       <div className="relative w-14 h-18 bg-[#F2EDE6] border border-[#E0D8CE] overflow-hidden">
                         {cat.coverImage?.trim() ? (
                           <img
@@ -443,7 +443,7 @@ export default function CategoriesAdminPage() {
                     </td>
 
                     {/* Name & Slug */}
-                    <td className="py-3.5 px-4">
+                    <td className="py-2.5 px-3">
                       <div className="font-medium text-[#1C1814] text-sm flex items-center gap-1.5">
                         {cat.name}
                       </div>
@@ -458,7 +458,7 @@ export default function CategoriesAdminPage() {
                     </td>
 
                     {/* Assigned Products */}
-                    <td data-label="Products" className="py-3.5 px-4 whitespace-nowrap">
+                    <td data-label="Products" className="py-2.5 px-3 whitespace-nowrap">
                       <Link
                         to={`/admin/products`}
                         className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#FAF8F5] border border-[#E0D8CE] text-xs text-[#1C1814] hover:border-[#C9A96E] hover:text-[#C9A96E] transition-colors rounded-xs"
@@ -470,7 +470,7 @@ export default function CategoriesAdminPage() {
                     </td>
 
                     {/* Homepage Card Toggle */}
-                    <td data-label="Homepage card" className="py-3.5 px-4 whitespace-nowrap">
+                    <td data-label="Homepage card" className="py-2.5 px-3 whitespace-nowrap">
                       <button
                         type="button"
                         onClick={() => handleToggleHomepage(cat)}
@@ -489,7 +489,7 @@ export default function CategoriesAdminPage() {
                     </td>
 
                     {/* Lookbook Order & Up/Down */}
-                    <td data-label="Order" className="py-3.5 px-4 whitespace-nowrap">
+                    <td data-label="Order" className="py-2.5 px-3 whitespace-nowrap">
                       <div className="flex items-center gap-1.5">
                         <span className="font-mono text-xs text-[#6B5B4E] w-6 text-center">
                           #{cat.displayOrder || 1}
@@ -518,7 +518,7 @@ export default function CategoriesAdminPage() {
                     </td>
 
                     {/* Active / Hidden Status */}
-                    <td data-label="Website" className="py-3.5 px-4 whitespace-nowrap">
+                    <td data-label="Website" className="py-2.5 px-3 whitespace-nowrap">
                       <button
                         type="button"
                         onClick={() => handleToggleActive(cat)}
@@ -537,7 +537,7 @@ export default function CategoriesAdminPage() {
                     </td>
 
                     {/* Actions */}
-                    <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                    <td className="py-2.5 px-3 text-right whitespace-nowrap">
                       <div className="flex items-center justify-end gap-2">
                         <Link
                           to={`/collections?category=${encodeURIComponent(cat.slug || cat.name)}`}
@@ -605,7 +605,7 @@ export default function CategoriesAdminPage() {
             </div>
 
             {/* Modal Form */}
-            <form onSubmit={handleSaveCategory} className="p-6 space-y-6 max-h-[80vh] overflow-y-auto">
+            <form onSubmit={handleSaveCategory} className="p-6 space-y-6 max-h-[80dvh] overflow-y-auto">
               {/* Category Name & Slug */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>

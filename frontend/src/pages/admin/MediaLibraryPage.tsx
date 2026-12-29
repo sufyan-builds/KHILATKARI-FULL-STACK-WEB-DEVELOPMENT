@@ -66,18 +66,16 @@ export default function MediaLibraryPage() {
           <div className="flex flex-wrap gap-2 mb-4" role="group" aria-label="Show">
             {VIEWS.map((v) => (
               <button key={v.key} type="button" className="chip" aria-pressed={view === v.key} onClick={() => setView(v.key)}>
-                {v.label} {data && <span className="tabular-nums">({data.files.filter(v.has).length})</span>}
+                {v.label} <span className="tabular-nums inline-block min-w-[3ch]">({data ? data.files.filter(v.has).length : "–"})</span>
               </button>
             ))}
           </div>
-          {data && (
-            <p className="text-sm text-text-secondary mb-5 max-w-3xl">
-              A file nothing uses can go to the bin {data.graceDays} days after upload, and can always be restored.{" "}
-              {data.purgeEnabled
-                ? `After ${data.binDays} days in the bin it can be deleted forever.`
-                : "Permanent deletion is switched off, so nothing is ever removed from storage."}
-            </p>
-          )}
+          <p className={`text-sm text-text-secondary mb-5 max-w-3xl ${data ? "" : "invisible"}`}>
+            A file nothing uses can go to the bin {data?.graceDays} days after upload, and can always be restored.{" "}
+            {data?.purgeEnabled
+              ? `After ${data.binDays} days in the bin it can be deleted forever.`
+              : "Permanent deletion is switched off, so nothing is ever removed from storage."}
+          </p>
           {!data ? (
             <div className="media-grid" aria-busy="true" aria-label="Loading files">
               {Array.from({ length: 8 }, (_, i) => <div key={i} className="skeleton aspect-[3/4]" />)}

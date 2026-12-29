@@ -59,7 +59,7 @@ export default function ContactPage() {
   return (
     <div className="min-h-screen bg-[#FAF8F5]">
       {/* Header */}
-      <div className="bg-[#F2EDE6] border-b border-[#E0D8CE] py-14 md:py-20">
+      <div className="bg-[#F2EDE6] border-b border-[#E0D8CE] py-10 md:pt-[clamp(1.75rem,5svh,4rem)] md:pb-14">
         <div className="container-main text-center max-w-3xl">
           <p className="section-label mb-3">Concierge</p>
           <h1
@@ -98,11 +98,11 @@ export default function ContactPage() {
         </div>
       </div>
 
-      <div className="container-main max-w-5xl py-16">
+      <div className="container-main max-w-5xl py-10">
         {/* Contact Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-16">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-10">
           {/* WhatsApp Card */}
-          <div className="bg-white border border-[#E0D8CE] p-8 text-center shadow-xs hover:border-[#C9A96E] transition-all">
+          <div className="bg-white border border-[#E0D8CE] p-6 text-center shadow-xs hover:border-[#C9A96E] transition-all">
             <div className="w-12 h-12 rounded-full bg-[#25D366]/15 text-[#25D366] flex items-center justify-center mx-auto mb-4">
               <MessageCircle size={24} />
             </div>
@@ -122,7 +122,7 @@ export default function ContactPage() {
           </div>
 
           {/* Instagram Card */}
-          <div className="bg-white border border-[#E0D8CE] p-8 text-center shadow-xs hover:border-[#C9A96E] transition-all">
+          <div className="bg-white border border-[#E0D8CE] p-6 text-center shadow-xs hover:border-[#C9A96E] transition-all">
             <div className="w-12 h-12 rounded-full bg-[#E1306C]/15 text-[#E1306C] flex items-center justify-center mx-auto mb-4">
               <InstagramIcon size={24} />
             </div>
@@ -142,7 +142,7 @@ export default function ContactPage() {
           </div>
 
           {/* Service Areas Card */}
-          <div className="bg-white border border-[#E0D8CE] p-8 text-center shadow-xs hover:border-[#C9A96E] transition-all">
+          <div className="bg-white border border-[#E0D8CE] p-6 text-center shadow-xs hover:border-[#C9A96E] transition-all">
             <div className="w-12 h-12 rounded-full bg-[#C9A96E]/15 text-[#C9A96E] flex items-center justify-center mx-auto mb-4">
               <MapPin size={24} />
             </div>
@@ -160,9 +160,9 @@ export default function ContactPage() {
         </div>
 
         {/* Form and FAQ Section */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           {/* Quick Message Form */}
-          <div className="lg:col-span-6 lg:self-start bg-white border border-[#E0D8CE] p-8 shadow-sm">
+          <div className="lg:col-span-6 lg:self-start bg-white border border-[#E0D8CE] p-5 md:p-7 shadow-sm">
             <h2
               className="text-xl font-semibold text-[#1C1814] mb-2"
               style={{ fontFamily: "var(--font-display)" }}

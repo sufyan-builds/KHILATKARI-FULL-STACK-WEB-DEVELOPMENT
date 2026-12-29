@@ -27,6 +27,8 @@ set as Worker secrets at cutover, and the Worker refuses the test keys in produc
     npm run typecheck
     npm test                 # Worker tests
     npm run e2e              # browser tests in Edge, on their own database (KK_BROWSER=chrome for Chrome)
+                             # KK_DEVICE="iPhone 17" npm run e2e -- e2e/1- runs the admin workflows at phone size
+                             # e2e/devices.ts lists the 53 emulated screens; --workers=5 makes that part faster
     node scripts/smoke.mjs   # needs `npm run dev` running; writes test rows locally
     npm run check:media      # HEAD requests to the public media URLs
 

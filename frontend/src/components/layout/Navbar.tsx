@@ -50,7 +50,7 @@ export default function Navbar() {
         }`}
       >
         <div className="container-main">
-          <div className="flex items-center justify-between h-16 md:h-20 gap-2">
+          <div className="flex items-center justify-between h-(--header-h) gap-2">
             {/* Logo & Brand */}
             <Link to="/" className="flex items-center gap-2 sm:gap-3 group shrink min-w-0">
               <div className="w-9 h-9 min-[360px]:w-10 min-[360px]:h-10 sm:w-11 sm:h-11 md:w-12 md:h-12 shrink-0 rounded-full overflow-hidden border border-[#C9A96E]/50 shadow-xs flex items-center justify-center bg-[#FAF8F5]">
@@ -69,7 +69,7 @@ export default function Navbar() {
               <div className="flex flex-col items-start min-w-0">
                 <div className="flex items-baseline gap-1.5 min-w-0">
                   <span
-                    className="font-display text-[0.9375rem] min-[360px]:text-base sm:text-xl md:text-2xl font-semibold tracking-wide text-[#1C1814] leading-tight whitespace-nowrap"
+                    className="font-display text-[0.9375rem] min-[360px]:text-base sm:text-xl font-semibold tracking-wide text-[#1C1814] leading-tight whitespace-nowrap"
                     style={{ fontFamily: "var(--font-display)" }}
                   >
                     KhilatKari
@@ -81,14 +81,14 @@ export default function Navbar() {
                     خلعت کاری
                   </span>
                 </div>
-                <span className="text-[0.75rem] min-[360px]:text-[0.75rem] sm:text-[0.75rem] tracking-[0.16em] sm:tracking-[0.18em] uppercase text-gold-text hidden min-[360px]:block font-medium truncate">
+                <span className="text-[0.75rem] min-[360px]:text-[0.75rem] sm:text-[0.75rem] tracking-[0.05em] min-[400px]:tracking-[0.12em] sm:tracking-[0.18em] uppercase text-gold-text hidden min-[360px]:block font-medium truncate">
                   Heritage in Every Stitch
                 </span>
               </div>
             </Link>
 
             {/* Desktop Nav */}
-            <nav aria-label="Primary navigation" className="hidden xl:flex items-center gap-8 shrink-0">
+            <nav aria-label="Primary navigation" className="hidden min-[1120px]:flex items-center gap-6 xl:gap-8 shrink-0">
               {NAV_LINKS.map((link) => (
                 <NavLink
                   key={link.href}
@@ -128,7 +128,7 @@ export default function Navbar() {
                 onMouseEnter={() => prefetchRoute("/appointments")}
                 onFocus={() => prefetchRoute("/appointments")}
                 onTouchStart={() => prefetchRoute("/appointments")}
-                className="hidden xl:inline-flex items-center justify-center h-9 px-5 text-xs tracking-[0.1em] font-medium uppercase bg-[#1C1814] text-[#FAF8F5] border border-[#1C1814] hover:bg-choc transition-colors rounded-xs shrink-0 whitespace-nowrap shadow-xs"
+                className="hidden min-[1120px]:inline-flex items-center justify-center h-9 px-5 text-xs tracking-[0.1em] font-medium uppercase bg-[#1C1814] text-[#FAF8F5] border border-[#1C1814] hover:bg-choc transition-colors rounded-xs shrink-0 whitespace-nowrap shadow-xs"
                 aria-label="Book Appointment"
               >
                 Book Appointment
@@ -150,7 +150,7 @@ export default function Navbar() {
                 type="button"
                 id="mobile-menu-toggle"
                 onClick={() => setMenuOpen(!menuOpen)}
-                className="xl:hidden w-10 h-10 text-[#1C1814] flex items-center justify-center cursor-pointer shrink-0"
+                className="min-[1120px]:hidden w-10 h-10 text-[#1C1814] flex items-center justify-center cursor-pointer shrink-0"
                 aria-label={menuOpen ? "Close menu" : "Open menu"}
                 aria-expanded={menuOpen}
                 aria-controls="mobile-menu"
@@ -165,7 +165,7 @@ export default function Navbar() {
       {/* Mobile Menu Overlay */}
       {menuOpen && (
         <div
-          className="fixed inset-x-0 top-16 md:top-20 bottom-0 z-40 bg-[#FAF8F5] overflow-y-auto flex flex-col justify-between p-6 sm:p-8 animate-fade-up"
+          className="fixed inset-x-0 top-(--header-h) bottom-0 z-40 bg-[#FAF8F5] overflow-y-auto flex flex-col justify-between px-[max(1.5rem,env(safe-area-inset-left))] pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-8 animate-fade-up"
           id="mobile-menu"
           role="dialog"
           aria-modal="true"

@@ -214,7 +214,7 @@ function ImageSlotEditor({
       {/* Catalog picker modal */}
       {showPicker && (
         <div ref={catalogBox} role="dialog" aria-modal="true" aria-label="Choose from the photoshoot" className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="bg-white max-w-2xl w-full p-6 rounded-xs shadow-xl space-y-4 max-h-[85vh] flex flex-col">
+          <div className="bg-white max-w-2xl w-full p-6 rounded-xs shadow-xl space-y-4 max-h-[85dvh] flex flex-col">
             <div className="flex items-center justify-between border-b border-[#E0D8CE] pb-3">
               <h2 className="text-base font-semibold text-[#1C1814]">Choose from Photoshoot Catalog — {label}</h2>
               <button type="button" onClick={() => setShowPicker(false)} className="icon-btn" aria-label="Close">✕</button>

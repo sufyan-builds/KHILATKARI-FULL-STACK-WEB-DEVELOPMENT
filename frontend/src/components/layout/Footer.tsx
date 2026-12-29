@@ -8,7 +8,7 @@ export default function Footer() {
   return (
     <footer className="on-dark bg-[#1C1814] text-[#F2EDE6] border-t border-[#2E2721]">
       {/* Main footer content */}
-      <div className="container-main py-10 md:py-14">
+      <div className="container-main py-9 md:py-10">
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-10">
           {/* Brand Column */}
           <div className="lg:col-span-5 space-y-4">
@@ -128,7 +128,7 @@ export default function Footer() {
       </div>
 
       {/* Bottom bar with distinct separator */}
-      <div className="border-t border-[#2E2721] bg-[#161310]">
+      <div className="border-t border-[#2E2721] bg-[#161310] safe-b">
         <div className="container-main py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
           <p className="text-[0.75rem] text-[#B8A99A]">
             © {new Date().getFullYear()} KhilatKari. All rights reserved.

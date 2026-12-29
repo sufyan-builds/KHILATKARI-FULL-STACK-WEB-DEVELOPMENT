@@ -134,9 +134,9 @@ export default function AppointmentPage() {
   const whatsappConfirmMessage = `Hello KhilatKari! I just submitted a private appointment request for ${formData.customerName} in ${formData.city} for ${formData.preferredDate} (${formData.preferredTime}). Collection: ${formData.collection}.${formData.interestedPiece ? ` Interested Piece: ${formData.interestedPiece}.` : ""}`;
 
   return (
-    <div className="min-h-screen bg-[#FAF8F5] py-12 md:py-20">
+    <div className="min-h-screen bg-[#FAF8F5] py-9 md:pt-[clamp(1.75rem,5svh,4rem)] md:pb-14">
       {/* Header */}
-      <div className="container-main max-w-4xl text-center mb-12">
+      <div className="container-main max-w-4xl text-center mb-8">
         <p className="section-label mb-3">Bespoke Experience</p>
         <h1
           className="text-display-lg text-[#1C1814] mb-4"
@@ -153,7 +153,7 @@ export default function AppointmentPage() {
       <div className="container-main max-w-5xl">
         {submitted ? (
           /* ── Success Screen ─────────────────── */
-          <div className="bg-white border border-[#E0D8CE] p-8 md:p-14 shadow-sm text-center max-w-2xl mx-auto">
+          <div className="bg-white border border-[#E0D8CE] p-5 md:p-8 shadow-sm text-center max-w-2xl mx-auto">
             <div className="w-16 h-16 bg-[#C9A96E]/15 text-[#C9A96E] rounded-full flex items-center justify-center mx-auto mb-6">
               <CheckCircle size={36} />
             </div>
@@ -207,9 +207,9 @@ export default function AppointmentPage() {
           </div>
         ) : (
           /* ── Booking Form ─────────────────── */
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
             {/* Form column (7 cols) */}
-            <div className="lg:col-span-7 bg-white border border-[#E0D8CE] p-6 md:p-10 shadow-sm">
+            <div className="lg:col-span-7 bg-white border border-[#E0D8CE] p-5 md:p-8 shadow-sm">
               <h2
                 className="text-xl font-semibold text-[#1C1814] mb-6 pb-3 border-b border-[#E0D8CE]"
                 style={{ fontFamily: "var(--font-display)" }}
@@ -435,7 +435,7 @@ export default function AppointmentPage() {
             {/* Sidebar (5 cols) */}
             <div className="lg:col-span-5 space-y-8">
               {/* Process card */}
-              <div className="bg-[#F2EDE6] border border-[#E0D8CE] p-6 md:p-8">
+              <div className="bg-[#F2EDE6] border border-[#E0D8CE] p-5 md:p-6">
                 <h3
                   className="text-lg font-semibold text-[#1C1814] mb-4"
                   style={{ fontFamily: "var(--font-display)" }}
@@ -458,7 +458,7 @@ export default function AppointmentPage() {
               </div>
 
               {/* Instant WhatsApp alternative */}
-              <div className="bg-[#1C1814] text-[#FAF8F5] p-6 md:p-8">
+              <div className="bg-[#1C1814] text-[#FAF8F5] p-5 md:p-6">
                 <div className="flex items-center gap-2 text-[#C9A96E] mb-2 text-xs uppercase tracking-widest font-semibold">
                   <MessageCircle size={15} /> Instant Concierge
                 </div>

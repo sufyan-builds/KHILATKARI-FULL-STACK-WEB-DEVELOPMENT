@@ -1,7 +1,7 @@
 import { type Page, expect, test } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { PHOTO, admin, signIn, watch } from "./helpers";
+import { PHOTO, admin, press, pressSignIn, signIn, watch } from "./helpers";
 
 // One admin session through every editing workflow, in order, on the test database.
 test.describe.configure({ mode: "serial" });
@@ -30,7 +30,7 @@ test("a wrong password is refused with a clear message, the right one opens the 
   await signIn(page, "not the password");
   await expect(page.getByRole("alert")).toContainText("Invalid username or password");
   await page.getByLabel("Password").fill(admin().password);
-  await page.getByRole("button", { name: /sign in/i }).click();
+  await pressSignIn(page);
   await expect(page.getByRole("heading", { level: 1, name: "Products" })).toBeVisible(); // back to the page asked for
   problems.length = 0; // the refused sign-in and session check are logged by the browser as 401
 });
@@ -97,7 +97,7 @@ test("products: feature, hide, search, delete", async () => {
   expect((await pieces()).some((x) => x.slug === "test-ivory-suit")).toBe(false);
 
   await page.getByLabel("Search pieces").fill("ivory suit");
-  await expect(page.getByRole("row")).toHaveCount(2); // header and one match
+  await expect(page.getByRole("row")).toHaveCount(await page.getByRole("columnheader").count() ? 2 : 1); // one match, and the header where there is one
   await page.getByRole("button", { name: "Delete Test Ivory Suit" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
   await expect(row("Test Ivory Suit")).toBeVisible();
@@ -223,7 +223,7 @@ test("appointments: a visitor books with the security check, the admin handles i
   await page.getByLabel(/City/).selectOption("Peshawar");
   await page.locator("input[type=date]").fill("2027-03-15");
   await expect(page.locator("#submit-appointment")).toBeEnabled({ timeout: 20_000 }); // Turnstile test key has answered
-  await page.locator("#submit-appointment").click();
+  await press(page, page.locator("#submit-appointment"));
   await expect(page.getByRole("heading", { name: /request/i }).first()).toBeVisible();
   await expect(page.locator("#submit-appointment")).toHaveCount(0);
 
@@ -284,6 +284,7 @@ test("account: change the password, sign out, sign in with the new one", async (
   await page.getByLabel("New password again").fill(NEW);
   await page.getByRole("button", { name: "Change password" }).click();
   await toast(/Password changed/);
+  if (await page.getByRole("button", { name: "Open menu" }).isVisible()) await page.getByRole("button", { name: "Open menu" }).click(); // phones
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(/\/admin\/login/);
   await signIn(page, NEW);

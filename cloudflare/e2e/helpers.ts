@@ -1,5 +1,5 @@
 import { AxeBuilder } from "@axe-core/playwright";
-import { type Page, expect } from "@playwright/test";
+import { type Locator, type Page, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -11,7 +11,23 @@ export async function signIn(page: Page, password = admin().password) {
   await page.goto("/admin/login");
   await page.getByLabel("Username").fill(admin().username);
   await page.getByLabel("Password").fill(password);
-  await page.getByRole("button", { name: /sign in/i }).click(); // waits until the Turnstile check has passed
+  await pressSignIn(page);
+}
+
+export const pressSignIn = (page: Page) => press(page, page.getByRole("button", { name: /sign in/i }));
+
+/** Presses a button like a person: scroll to it, wait until the page rests, press. The page scrolls smoothly, and click() and tap() press while it still moves. */
+export async function press(page: Page, button: Locator) {
+  await expect(button).toBeEnabled({ timeout: 20_000 });
+  await button.scrollIntoViewIfNeeded();
+  let box = (await button.boundingBox())!;
+  for (let last = NaN; last !== box.y; box = (await button.boundingBox())!) {
+    last = box.y;
+    await page.waitForTimeout(200);
+  }
+  const at = [box.x + box.width / 2, box.y + box.height / 2] as const;
+  if (await page.evaluate(() => matchMedia("(pointer: coarse)").matches)) await page.touchscreen.tap(...at);
+  else await page.mouse.click(...at);
 }
 
 /** Collects console errors and failed requests. The one product video known to be missing is not counted. */
