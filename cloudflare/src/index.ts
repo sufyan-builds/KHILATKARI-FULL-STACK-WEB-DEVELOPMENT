@@ -1,8 +1,8 @@
 // KhilatKari Worker: JSON API (/api), media (/media), SEO documents and the React app shell.
 import * as catalog from "./catalog";
 import * as content from "./content";
-import { type Env, HttpError, fail, ok } from "./lib";
-import { handleUpload, handleVariant, listMedia, purgeMedia, serveMedia, setTrashed } from "./media";
+import { type Env, HttpError, fail, isProduction, ok } from "./lib";
+import { checkStorage, handleUpload, handleVariant, listMedia, purgeMedia, serveMedia, setTrashed } from "./media";
 import * as S from "./schemas";
 import {
   type AdminSession, authenticate, changePassword, checkOrigin, clearCookie, createSession, destroySession, getSession, ipKey,
@@ -69,6 +69,9 @@ const PUBLIC: Route[] = [
     await rateLimit(env, ipKey("login", req), 5, 60);
     const data = await S.readBody(req, S.Login, 8 * 1024);
     await verifyTurnstile(env, req, data.turnstileToken, "login");
+    // One limit for all addresses together: guessing from many addresses gains nothing, and hashing stays affordable.
+    // It counts only attempts that passed the security check, so bots cannot use it to keep the owner out.
+    await rateLimit(env, "login:all", 30, 60);
     const admin = await authenticate(env, data.username, data.password);
     if (!admin) return fail("Invalid username or password", 401);
     await destroySession(env, req); // signing in again replaces this browser's old session
@@ -153,6 +156,7 @@ const ADMIN: Route[] = [
     ok(await handleVariant(env, req, q.get("of") || "", q.get("size") || ""), "Image size saved", 201)],
 
   ["GET", /^\/api\/admin\/media$/, async ({ env }) => ok(await listMedia(env))],
+  ["GET", /^\/api\/admin\/media\/check$/, async ({ env }) => ok(await checkStorage(env))],
   ["POST", /^\/api\/admin\/media\/([^/]+)\/trash$/, async ({ env, id }) => ok(await setTrashed(env, id, true), "Moved to the bin")],
   ["POST", /^\/api\/admin\/media\/([^/]+)\/restore$/, async ({ env, id }) => ok(await setTrashed(env, id, false), "Restored")],
   ["DELETE", /^\/api\/admin\/media\/([^/]+)$/, async ({ env, id }) => {
@@ -200,6 +204,18 @@ function errorResponse(e: unknown, req: Request, path: string): Response {
   return fail("An internal server error occurred. Please try again later.", 500, { data: null, requestId });
 }
 
+/**
+ * In production the site has exactly one address, SITE_URL. Plain http, and any other hostname that reaches this
+ * Worker, is sent there. Cookies, canonical links and the Turnstile hostname check then always agree.
+ */
+function otherAddress(env: Env, req: Request, url: URL): Response | null {
+  if (!isProduction(env)) return null;
+  const home = new URL(env.SITE_URL).origin;
+  if (url.origin === home) return null;
+  if (req.method !== "GET" && req.method !== "HEAD") return fail("Please use " + home, 403);
+  return new Response(null, { status: 308, headers: { Location: home + url.pathname + url.search } });
+}
+
 function withSecurityHeaders(res: Response, req: Request, path: string): Response {
   const out = new Response(res.body, res);
   const h = out.headers;
@@ -221,7 +237,10 @@ export default {
     const path = url.pathname;
     let res: Response;
     try {
-      if (path === "/api" || path.startsWith("/api/")) {
+      const elsewhere = otherAddress(env, req, url);
+      if (elsewhere) {
+        res = elsewhere;
+      } else if (path === "/api" || path.startsWith("/api/")) {
         res = await api(env, req, url);
       } else if (req.method !== "GET" && req.method !== "HEAD") {
         res = fail("Method not allowed", 405);

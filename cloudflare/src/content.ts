@@ -3,6 +3,7 @@ import type { z } from "zod";
 import defaults from "./homepage-defaults.json";
 import { Env, HttpError, nowIso, parseJson, uid } from "./lib";
 import type { AppointmentCreate, HomepageUpdate, StatusUpdate } from "./schemas";
+import { expiredRows } from "./security";
 
 // ---------- Appointments ----------
 function toAppointment(r: any) {
@@ -21,14 +22,14 @@ export async function createAppointment(env: Env, d: z.output<typeof Appointment
     : null;
   const id = uid();
   const now = nowIso();
-  await env.DB.prepare(
+  await env.DB.batch([env.DB.prepare(
     `INSERT INTO appointments (id, customer_name, phone, email, city, preferred_date, preferred_time, collection,
        interested_piece, product_id, message, status, admin_notes, created_at, updated_at)
      VALUES (?,?,?,?,?,?,?,?,?,?,?,'pending','',?,?)`,
   ).bind(
     id, d.customerName, d.phone, d.email ?? null, d.city, d.preferredDate, d.preferredTime, d.collection,
     d.interestedPiece ?? null, product?.id ?? null, d.message ?? null, now, now,
-  ).run();
+  ), ...expiredRows(env)]);
   return getAppointment(env, id);
 }
 

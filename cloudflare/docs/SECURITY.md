@@ -1,4 +1,32 @@
-# Security review, phase 2
+# Security review
+
+## Phase 3, 30 December 2026
+
+Second pass over the complete server code, this time looking for what goes wrong when production is set up
+badly or attacked. Same limits as below: **not** a third-party audit, and nothing was tested on Cloudflare.
+
+| Finding | Severity | Fix |
+|---|---|---|
+| If a Turnstile key was missing in production, booking and sign-in silently ran without the bot check | High | They answer 503 until both keys are set |
+| A missing or misspelt `ENVIRONMENT` gave the relaxed development behaviour | Medium | Anything except "development" counts as production |
+| The site answered on every hostname and on plain http, where the session cookie has no Secure flag | Medium | In production only `SITE_URL` answers; GET is forwarded, everything else refused |
+| Sign-in was limited per address only, so many addresses could guess together and keep the hashing object busy | Medium | Also 30 a minute in total, counted after the bot check so bots cannot lock the owner out |
+| Preview addresses would have been extra public doors to the live database | Medium | Switched off |
+| Uploads had no total limit, and R2 bills above its free amount | Medium, cost | Uploads stop at 7 GB |
+| Nothing showed files left in storage without an entry, or entries without a file | Low | "Check storage" in the media library, read only |
+| Running the starting data again could bring back deleted products | Low, data | The seed remembers that it ran |
+| Visitor addresses in the rate limit table were removed only when an admin signed in | Low, privacy | Also with every booking |
+| A new password could equal the old one or contain the username | Low | Refused |
+| A failure of the hashing object gave a general error | Low | Clear 503, logged, never counted as right or wrong password |
+
+Also checked: no secrets in the files or the Git history (pattern search), every SQL value is bound and column
+names come from fixed lists, no `dangerouslySetInnerHTML`, sessions and customer data are never in browser
+storage, errors sent to visitors contain no internals.
+
+Accepted for now: a photo without a resized copy (HEIC, or while the copies are still uploading) is served as the
+original, with its camera data. Convert HEIC photos to JPEG before uploading.
+
+## Phase 2
 
 Reviewed: sign-in, password storage, sessions, CSRF, rate limits, admin authorization, uploads,
 Turnstile. The review was made by the same assistant that wrote the code. It is **not** a
@@ -30,10 +58,8 @@ third-party audit, and one is still advisable before real customer data is store
 
 ## Open
 
-- Password hashing needs far more CPU than the 10 ms the Workers Free plan gives a request. It runs
-  in a Durable Object, whose limits page says 30 seconds while its FAQ says "the same as Workers".
-  **Only a real deployment can settle this.** If sign-in fails there, the Paid plan is needed. Do
-  not lower the scrypt cost to fit.
+- Password hashing needs about 0.6 s of CPU and runs in a Durable Object. The evidence that the Free plan
+  allows this is good, but only a real sign-in on the owner's account proves it (docs/PRODUCTION.md, section 5).
 - There is one admin role and no second factor. Cloudflare Access in front of `/admin` would add one.
 - A hidden product or category can still be opened by someone who knows its exact link, as on the
   old site. The page is marked noindex.

@@ -1,5 +1,9 @@
 # Moving KhilatKari from Atlas to Cloudflare
 
+**Not the current plan.** The decision of 30 December 2026 is to start with a fresh database: follow
+[PRODUCTION.md](PRODUCTION.md). This guide stays for the case that old records are wanted after all, and for
+section 6, going back to the old site after the switch.
+
 Status on 28 December 2026: rehearsed locally with made-up data and with the public
 snapshot. Nothing here has been run against Atlas or a Cloudflare account. Every step
 marked **Owner** needs the owner's own accounts and approval.

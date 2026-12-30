@@ -21,7 +21,16 @@ export interface MediaLibrary {
   purgeEnabled: boolean;
 }
 
+export interface StorageCheck {
+  objects: number;
+  bytes: number;
+  limitBytes: number;
+  missing: { key: string; name: string | null }[];
+  unrecorded: { key: string; sizeBytes: number }[];
+}
+
 export const mediaLibraryService = {
+  check: async () => (await api.get<ApiResponse<StorageCheck>>("/admin/media/check")).data.data!,
   list: async () => (await api.get<ApiResponse<MediaLibrary>>("/admin/media")).data.data!,
   trash: async (id: string) => (await api.post<ApiResponse<MediaFile>>(`/admin/media/${id}/trash`)).data.data!,
   restore: async (id: string) => (await api.post<ApiResponse<MediaFile>>(`/admin/media/${id}/restore`)).data.data!,

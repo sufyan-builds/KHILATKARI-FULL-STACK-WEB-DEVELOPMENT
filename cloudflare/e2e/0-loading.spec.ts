@@ -38,6 +38,7 @@ for (const [name, use] of Object.entries(screens)) {
       await to(300);
       await expect(button).toHaveCSS("opacity", "0");
       await expect(page.locator("header a[href*='wa.me']").first()).toBeVisible(); // WhatsApp is always one tap away
+      await page.waitForTimeout(200); // on a busy computer 300 and 200 could arrive as one scroll down from 120
       await to(200);
       await expect(button).toHaveCSS("opacity", "1");
       await to(99999);

@@ -1,5 +1,5 @@
 // Sessions, CSRF, login, rate limiting, Turnstile. Password hashing is in password.ts.
-import { Env, HttpError, b64url, clientIp, nowIso, timingSafeEqual } from "./lib";
+import { Env, HttpError, b64url, clientIp, isProduction, nowIso, timingSafeEqual } from "./lib";
 import { hash, verify } from "./password";
 
 // ---------- Sessions ----------
@@ -24,16 +24,19 @@ export function sessionTtlMs(env: Env): number {
   return (Number.isFinite(h) && h > 0 ? h : 12) * 3600_000;
 }
 
+/** Opportunistic cleanup instead of a cron job. Windows are 60 s long; dropping day-old rows keeps visitor IPs from piling up. */
+export const expiredRows = (env: Env) => [
+  env.DB.prepare("DELETE FROM sessions WHERE expires_at < ?").bind(nowIso()),
+  env.DB.prepare("DELETE FROM rate_limits WHERE window_start < ?").bind(Math.floor(Date.now() / 1000) - 86400),
+];
+
 export async function createSession(env: Env, adminId: string) {
   const token = b64url(crypto.getRandomValues(new Uint8Array(32)));
   const csrf = b64url(crypto.getRandomValues(new Uint8Array(24)));
   const ttl = sessionTtlMs(env);
   const now = new Date();
   await env.DB.batch([
-    // Opportunistic cleanup keeps the table small without a cron job.
-    env.DB.prepare("DELETE FROM sessions WHERE expires_at < ?").bind(now.toISOString()),
-    // Windows are 60 s long; dropping day-old rows keeps visitor IPs from piling up.
-    env.DB.prepare("DELETE FROM rate_limits WHERE window_start < ?").bind(Math.floor(now.getTime() / 1000) - 86400),
+    ...expiredRows(env),
     env.DB.prepare(
       "INSERT INTO sessions (token_hash, admin_id, csrf_token, created_at, expires_at) VALUES (?, ?, ?, ?, ?)",
     ).bind(await sha256Hex(token), adminId, csrf, now.toISOString(), new Date(now.getTime() + ttl).toISOString()),
@@ -120,6 +123,10 @@ export async function authenticate(env: Env, username: string, password: string)
 
 /** Needs the current password, and signs out every session including this one (the caller issues a new one). */
 export async function changePassword(env: Env, admin: AdminSession, current: string, next: string) {
+  if (next === current) throw new HttpError(422, "Choose a password you have not used here before");
+  if (next.toLowerCase().includes(admin.username.toLowerCase()) || new Set(next).size < 6) {
+    throw new HttpError(422, "That password is too easy to guess. Leave out your username and use more different characters");
+  }
   if (!(await authenticate(env, admin.username, current))) throw new HttpError(400, "Your current password is not correct");
   const stored = await hash(env, next);
   await env.DB.batch([
@@ -159,11 +166,16 @@ export function ipNetwork(ip: string): string {
 export const ipKey = (scope: string, req: Request) => `${scope}:ip:${ipNetwork(clientIp(req))}`;
 
 // ---------- Turnstile ----------
-// On when TURNSTILE_SECRET is set. Local development uses Cloudflare's published test keys (.dev.vars.example).
+// Always on in production: without its keys the forms refuse to work instead of running unprotected. Local development uses Cloudflare's published test keys (.dev.vars.example).
 interface Verdict { success?: boolean; action?: string; hostname?: string; metadata?: { result_with_testing_key?: boolean } }
 
 export async function verifyTurnstile(env: Env, req: Request, token: string | undefined, action: "booking" | "login") {
-  if (!env.TURNSTILE_SECRET) return;
+  const production = isProduction(env);
+  if (!env.TURNSTILE_SECRET || !env.TURNSTILE_SITE_KEY) {
+    if (!production) return;
+    console.error(JSON.stringify({ level: "error", at: "turnstile", message: "TURNSTILE_SECRET or TURNSTILE_SITE_KEY is not set" }));
+    throw new HttpError(503, "The security check is unavailable right now. Please try again, or message us on WhatsApp.");
+  }
   if (!token) throw new HttpError(400, "Please complete the security check and try again.");
   const body = new URLSearchParams({ secret: env.TURNSTILE_SECRET, response: token, remoteip: clientIp(req) });
   let v: Verdict;
@@ -173,7 +185,6 @@ export async function verifyTurnstile(env: Env, req: Request, token: string | un
   } catch {
     throw new HttpError(503, "The security check is unavailable right now. Please try again, or message us on WhatsApp.");
   }
-  const production = env.ENVIRONMENT === "production";
   const testKey = v.metadata?.result_with_testing_key === true;
   // A token solved for another form or another site is not proof for this one. Test keys report placeholder values.
   const matches = testKey ? !production : v.action === action && v.hostname === new URL(req.url).hostname;

@@ -6,6 +6,8 @@ import { getSession } from "./security";
 const MB = 1024 * 1024;
 export const MAX_IMAGE = 15 * MB;
 export const MAX_VIDEO = 50 * MB;
+const maxStored = (env: Env) => (Number(env.MEDIA_MAX_GB) > 0 ? Number(env.MEDIA_MAX_GB) : 7) * 1e9;
+const NO_STORAGE = "Photo and video storage is not switched on for this website yet.";
 
 // The stored content type comes from this table, never from the client.
 const TYPES: Record<string, { mime: string; video?: true }> = {
@@ -53,6 +55,11 @@ export async function handleUpload(env: Env, req: Request, name: string, adminId
   if (!size || !req.body) throw new HttpError(400, `File '${name}' is empty.`);
   if (size > (type.video ? MAX_VIDEO : MAX_IMAGE)) {
     throw new HttpError(413, `File '${name}' exceeds the maximum permitted size of ${type.video ? "50MB" : "15MB"}.`);
+  }
+  if (!env.MEDIA) throw new HttpError(409, NO_STORAGE);
+  const used = await env.DB.prepare("SELECT COALESCE(SUM(size_bytes), 0) AS n FROM media_assets").first<{ n: number }>();
+  if (used!.n + size > maxStored(env)) {
+    throw new HttpError(409, `Storage is full (limit ${maxStored(env) / 1e9} GB, set to stay free of charge). Remove files you no longer need first.`);
   }
   const key = safeKey(name, ext);
   try {
@@ -162,6 +169,34 @@ export async function setTrashed(env: Env, id: string, trash: boolean) {
   return (await loadAsset(env, id)).info;
 }
 
+/**
+ * Compares the library with what is really in the bucket. Changes nothing.
+ * missing: listed here, but the file is gone. unrecorded: stored, but no entry (an upload cut off half-way).
+ */
+export async function checkStorage(env: Env) {
+  if (!env.MEDIA) throw new HttpError(409, NO_STORAGE);
+  const rows = await env.DB.prepare("SELECT r2_key, original_name FROM media_assets").all<{ r2_key: string; original_name: string | null }>();
+  const listed = new Set(rows.results.map((r) => r.r2_key));
+  const stored = new Set<string>();
+  const unrecorded: { key: string; sizeBytes: number }[] = [];
+  let bytes = 0, objects = 0, cursor: string | undefined;
+  do {
+    const page: R2Objects = await env.MEDIA.list({ cursor });
+    for (const o of page.objects) {
+      objects++;
+      bytes += o.size;
+      stored.add(o.key);
+      const owner = o.key.startsWith("variants/") ? o.key.slice("variants/".length, o.key.lastIndexOf("/")) : o.key;
+      if (!listed.has(owner)) unrecorded.push({ key: o.key, sizeBytes: o.size });
+    }
+    cursor = page.truncated ? page.cursor : undefined;
+  } while (cursor);
+  return {
+    objects, bytes, limitBytes: maxStored(env), unrecorded: unrecorded.slice(0, 200),
+    missing: rows.results.filter((r) => !stored.has(r.r2_key)).slice(0, 200).map((r) => ({ key: r.r2_key, name: r.original_name })),
+  };
+}
+
 /** The only code that deletes a stored file after a successful upload. Usage is checked again here, at the last moment. */
 export async function purgeMedia(env: Env, id: string) {
   const { row, info } = await loadAsset(env, id);
@@ -188,7 +223,7 @@ async function pickObject(env: Env, req: Request, key: string, q: URLSearchParam
 
 /** GET/HEAD /media/<key>: conditional requests, byte ranges (needed for video seeking), immutable caching. */
 export async function serveMedia(env: Env, req: Request, requested: string, q = new URLSearchParams()): Promise<Response> {
-  if (!requested.startsWith("uploads/")) return new Response("Not found", { status: 404 });
+  if (!requested.startsWith("uploads/") || !env.MEDIA) return new Response("Not found", { status: 404 });
   const { key, exact } = await pickObject(env, req, requested, q);
   const base = (o: R2Object) => {
     const h = new Headers({

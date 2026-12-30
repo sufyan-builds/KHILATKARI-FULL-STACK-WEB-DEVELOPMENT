@@ -1,12 +1,12 @@
 // Password hashing: standard salted scrypt from node:crypto, on the server. No custom construction.
 // Parameters are one of the equivalent minimums in the OWASP Password Storage Cheat Sheet (N=2^15, r=8, p=3; 32 MB).
 //
-// It runs in a Durable Object because a plain Worker on the Free plan gets 10 ms of CPU per request, while the
-// Durable Objects limits page lists 30 s per request. The object holds no data. One instance hashes one password
+// It runs in a Durable Object because a plain Worker on the Free plan gets 10 ms of CPU per request, while a
+// Durable Object gets 30 s (evidence: docs/PRODUCTION.md, "Free plan"). The object holds no data. One instance hashes one password
 // at a time, which also caps how fast anybody can guess, however many addresses they use.
 import { DurableObject } from "cloudflare:workers";
 import { randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
-import type { Env } from "./lib";
+import { type Env, HttpError } from "./lib";
 
 const LN = 15, R = 8, P = 3, KEY_BYTES = 32;
 const derive = (password: string, salt: Uint8Array, ln: number, r: number, p: number, length: number) =>
@@ -41,7 +41,14 @@ export class PasswordHasher extends DurableObject<Env> {
   }
 }
 
-const hasher = (env: Env) => env.PASSWORDS.get(env.PASSWORDS.idFromName("login"));
-export const hash = async (env: Env, password: string): Promise<string> => await hasher(env).hash(password);
-export const verify = async (env: Env, password: string, stored: string | null): Promise<boolean> =>
-  await hasher(env).verify(password, stored);
+async function hasher<T>(env: Env, work: (o: DurableObjectStub<PasswordHasher>) => Promise<T>): Promise<T> {
+  try {
+    return await work(env.PASSWORDS.get(env.PASSWORDS.idFromName("login")));
+  } catch (e) {
+    // Overloaded, reset or over a limit. Never treated as a right or a wrong password.
+    console.error(JSON.stringify({ level: "error", at: "passwords", message: String(e) }));
+    throw new HttpError(503, "Sign-in is busy right now. Please try again in a minute.", null, { "Retry-After": "60" });
+  }
+}
+export const hash = (env: Env, password: string) => hasher<string>(env, async (o) => await o.hash(password));
+export const verify = (env: Env, password: string, stored: string | null) => hasher<boolean>(env, async (o) => await o.verify(password, stored));

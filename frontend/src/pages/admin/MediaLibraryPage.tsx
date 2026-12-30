@@ -3,7 +3,7 @@ import { Download, Film, RotateCcw, Trash2 } from "lucide-react";
 import PageHead, { LoadError } from "../../components/admin/PageHead";
 import { confirmAction, notify } from "../../components/admin/feedback";
 import { apiErrorMessage } from "../../services/api";
-import { mediaLibraryService, type MediaFile, type MediaLibrary } from "../../services/mediaLibrary";
+import { mediaLibraryService, type MediaFile, type MediaLibrary, type StorageCheck } from "../../services/mediaLibrary";
 
 type View = "all" | "used" | "unused" | "bin";
 const VIEWS: { key: View; label: string; has: (f: MediaFile) => boolean }[] = [
@@ -21,6 +21,7 @@ export default function MediaLibraryPage() {
   const [failed, setFailed] = useState(false);
   const [view, setView] = useState<View>("all");
   const [busy, setBusy] = useState("");
+  const [storage, setStorage] = useState<StorageCheck | null>(null);
 
   const load = useCallback(() => {
     setFailed(false);
@@ -38,6 +39,17 @@ export default function MediaLibraryPage() {
     } finally {
       setBusy("");
       load();
+    }
+  };
+
+  const checkStorage = async () => {
+    setBusy("storage");
+    try {
+      setStorage(await mediaLibraryService.check());
+    } catch (err) {
+      notify.error(apiErrorMessage(err, "Storage could not be checked. Please try again."));
+    } finally {
+      setBusy("");
     }
   };
 
@@ -132,6 +144,19 @@ export default function MediaLibraryPage() {
               ))}
             </ul>
           )}
+          {data && <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-text-secondary">
+            <button type="button" className="btn-quiet" disabled={busy === "storage"} onClick={checkStorage}>
+              {busy === "storage" ? "Checking" : "Check storage"}
+            </button>
+            <p role="status">
+              {storage &&
+                `${megabytes(storage.bytes)} of ${Math.round(storage.limitBytes / 1e9)} GB used. ${
+                  storage.missing.length || storage.unrecorded.length
+                    ? `Files listed here but missing from storage: ${storage.missing.length}${storage.missing.length ? ` (${storage.missing.slice(0, 3).map((m) => m.name || m.key).join(", ")})` : ""}. Stored but not listed here: ${storage.unrecorded.length}. Nothing was changed.`
+                    : "Every file is in place."
+                }`}
+            </p>
+          </div>}
         </>
       )}
     </div>

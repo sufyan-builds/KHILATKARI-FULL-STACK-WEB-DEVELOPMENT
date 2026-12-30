@@ -9,7 +9,7 @@ const STORED = hashPassword(PASSWORD); // once per file: hashing is slow on purp
 
 export async function reset() {
   const tables = ["appointments", "product_media", "products", "categories", "homepage_content", "media_issues",
-    "media_assets", "sessions", "rate_limits", "admins"];
+    "media_assets", "sessions", "rate_limits", "admins", "seed_runs"];
   await env.DB.batch(tables.map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
   const now = new Date().toISOString();
   await env.DB.batch([

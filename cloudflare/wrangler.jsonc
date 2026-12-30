@@ -1,13 +1,15 @@
-﻿{
-  // LOCAL PROOF OF CONCEPT. Nothing here points at a real Cloudflare account.
-  // The D1 id / bucket name are placeholders that only work with `wrangler dev` (local simulator).
-  // Real resource ids are added in a later, approved phase.
+{
+  // Two separate environments:
+  //   (top level)      your computer only: `npm run dev`. The database id is a dummy, so it cannot be deployed.
+  //   env.production   the live site: only the `npm run prod:*` commands use it. Guide: docs/PRODUCTION.md
+  // Nothing in this file is secret. The one secret, TURNSTILE_SECRET, is stored with `wrangler secret put`.
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "khilatkari",
+  "name": "khilatkari-local",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
-  "workers_dev": true,
+  "workers_dev": false,
+  "preview_urls": false,
   "assets": {
     "directory": "../frontend/dist",
     "binding": "ASSETS",
@@ -35,6 +37,41 @@
     "ALLOWED_ORIGINS": "",
     "SESSION_TTL_HOURS": "12",
     // Permanent deletion of unused uploads stays off until backups exist. The bin works without it.
-    "MEDIA_PURGE_ENABLED": "false"
+    "MEDIA_PURGE_ENABLED": "false",
+    "MEDIA_MAX_GB": "7"
+  },
+
+  "env": {
+    "production": {
+      "name": "khilatkari",
+      // The free address https://khilatkari.<your-subdomain>.workers.dev.
+      // With your own domain: remove the // before "routes", and set SITE_URL to that domain.
+      "workers_dev": true,
+      // "routes": [{ "pattern": "example.com", "custom_domain": true }],
+      // Preview addresses would be extra public doors to the live database.
+      "preview_urls": false,
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "khilatkari",
+          "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+          "migrations_dir": "migrations"
+        }
+      ],
+      // Private bucket. To launch without R2, put // in front of this line (docs/PRODUCTION.md, "Without R2").
+      "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "khilatkari-media" }],
+      "durable_objects": { "bindings": [{ "name": "PASSWORDS", "class_name": "PasswordHasher" }] },
+      // Errors and CPU time per request, in the dashboard under Workers Logs. Included in the Free plan.
+      "observability": { "enabled": true },
+      "vars": {
+        "ENVIRONMENT": "production",
+        "SITE_URL": "REPLACE_WITH_SITE_URL",
+        "TURNSTILE_SITE_KEY": "REPLACE_WITH_TURNSTILE_SITE_KEY",
+        "ALLOWED_ORIGINS": "",
+        "SESSION_TTL_HOURS": "12",
+        "MEDIA_PURGE_ENABLED": "false",
+        "MEDIA_MAX_GB": "7"
+      }
+    }
   }
 }

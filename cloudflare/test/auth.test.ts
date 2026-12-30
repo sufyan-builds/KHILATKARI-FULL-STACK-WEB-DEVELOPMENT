@@ -182,7 +182,7 @@ describe("Turnstile (Cloudflare's endpoint is mocked)", () => {
     verdict(test);
     expect((await booked(token)).status).toBe(201);
     verdict(test);
-    expect((await booked(token, { ENVIRONMENT: "production" })).status).toBe(400);
+    expect((await booked(token, { ENVIRONMENT: "production", SITE_URL: "https://shop.test" })).status).toBe(400);
   });
 
   it("publishes the site key only, and nothing when switched off", async () => {

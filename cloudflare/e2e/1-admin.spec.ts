@@ -268,6 +268,8 @@ test("media library: unused files can go to the bin and come back, used and new 
   await page.getByRole("button", { name: "Restore" }).click();
   await toast(/restored/);
   await expect(page.getByText("The bin is empty.")).toBeVisible();
+  await page.getByRole("button", { name: "Check storage" }).click();
+  await expect(page.getByText(/of 7 GB used\. Every file is in place\./)).toBeVisible();
 });
 
 test("a damaged photo is refused before anything is stored", async () => {

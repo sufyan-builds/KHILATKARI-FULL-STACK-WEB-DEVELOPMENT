@@ -3,6 +3,7 @@ import type { PasswordHasher } from "./password";
 
 export interface Env {
   DB: D1Database;
+  /** Private bucket for uploads. Without it the site runs, but uploading is refused (docs/PRODUCTION.md, "Without R2"). */
   MEDIA: R2Bucket;
   ASSETS: Fetcher;
   ENVIRONMENT: string;
@@ -16,7 +17,12 @@ export interface Env {
   TURNSTILE_SITE_KEY?: string;
   /** "true" lets an admin permanently delete unused files that have been in the bin for 30 days. */
   MEDIA_PURGE_ENABLED?: string;
+  /** Uploads stop here, so storage cannot pass R2's free 10 GB unnoticed. The smaller copies are not counted, hence the margin. */
+  MEDIA_MAX_GB?: string;
 }
+
+/** Anything that is not clearly local counts as production, so a missing or misspelt value gives the strict behaviour. */
+export const isProduction = (env: Env) => env.ENVIRONMENT !== "development";
 
 export class HttpError extends Error {
   constructor(

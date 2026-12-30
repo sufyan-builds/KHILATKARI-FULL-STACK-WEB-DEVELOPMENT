@@ -2,10 +2,11 @@
 
 One Worker serves the built frontend (`../frontend/dist`), the API (`/api`) and
 uploaded media (`/media`). Data is in D1, files are in private R2, and a Durable
-Object without storage does the password hashing. Everything here runs locally:
-`wrangler.jsonc` holds placeholder resource ids.
+Object without storage does the password hashing. Everything here runs locally.
+`wrangler.jsonc` keeps the live site apart in `env.production`, with placeholders until the owner fills them in.
 
-- [docs/MIGRATION.md](docs/MIGRATION.md): Atlas export and import, cutover checklist, backups, rollback
+- [docs/PRODUCTION.md](docs/PRODUCTION.md): **launch guide**: settings, exact commands, free plan, backups, rollback
+- [docs/MIGRATION.md](docs/MIGRATION.md): bringing old records over from Atlas (not the current plan)
 - [docs/SECURITY.md](docs/SECURITY.md): what was reviewed, what changed, what is open
 
 ## Run it
@@ -34,6 +35,8 @@ set as Worker secrets at cutover, and the Worker refuses the test keys in produc
                              # e2e/devices.ts lists the 53 emulated screens; --workers=5 makes that part faster
     node scripts/smoke.mjs   # needs `npm run dev` running; writes test rows locally
     npm run check:media      # HEAD requests to the public media URLs
+    npm run prod:check       # production settings, build and bundle; contacts no account
+    npm run prod:verify http://localhost:8787   # health check for a running site, local or live
 
 ## Photos
 
