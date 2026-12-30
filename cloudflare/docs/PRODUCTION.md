@@ -58,11 +58,14 @@ say `npm.cmd` and `npx.cmd` because Windows blocks the plain `npm` and `npx` scr
 
    Leave the bucket private: no public access, no r2.dev address, no CORS rule. The Worker is its only door.
 
-4. **Choose the address (you).** Dashboard, *Workers & Pages*: your subdomain is shown there. Put
-   `https://khilatkari.<your-subdomain>.workers.dev` into `REPLACE_WITH_SITE_URL`.
+4. **The address (done).** Worker name `khilatkari` plus the account subdomain `sufyanbuilds.workers.dev` gives
+   `https://khilatkari.sufyanbuilds.workers.dev`, already set as `SITE_URL`. If the Worker name or the
+   subdomain ever changes, change `SITE_URL` too.
 
 5. **Create the bot check (you).** Dashboard, *Turnstile*, *Add widget*. Name `KhilatKari`, mode
-   *Managed*, hostname: the address from step 4 without `https://`. Put the **site key** into
+   *Managed*, hostname `khilatkari.sufyanbuilds.workers.dev`. The shorter `sufyanbuilds.workers.dev` also works,
+   because Turnstile includes subdomains, but it covers every other Worker in the account too. The server accepts
+   only tokens made on the exact address in `SITE_URL`. Put the **site key** into
    `REPLACE_WITH_TURNSTILE_SITE_KEY`. Keep the page open for the secret key in step 7.
 
 6. **Check, then fill the database.** The first command only looks. The seed may be repeated safely.
@@ -89,7 +92,7 @@ say `npm.cmd` and `npx.cmd` because Windows blocks the plain `npm` and `npx` scr
 
 9. **Verify.**
 
-       npm.cmd run prod:verify https://khilatkari.<your-subdomain>.workers.dev
+       npm.cmd run prod:verify https://khilatkari.sufyanbuilds.workers.dev
 
    Then by hand, in this order:
    - sign in at `/admin/login`, sign out, sign in again, ten times in ten minutes. This is the free plan

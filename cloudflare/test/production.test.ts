@@ -24,6 +24,41 @@ describe("production settings", () => {
     expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM appointments").first<{ n: number }>())!.n).toBe(0);
   });
 
+  it("accepts booking and sign-in only with a token solved for that form on the exact live hostname", async () => {
+    const host = new URL(LIVE).hostname;
+    const forms = [
+      ["booking", "/api/appointments", booking, 201],
+      ["login", "/api/admin/auth/login", { username: "owner", password: PASSWORD }, 200],
+    ] as const;
+    let n = 0;
+    for (const [action, path, json, good] of forms) {
+      const attempt = async (verdict: unknown, turnstileToken: string | undefined = "t") => {
+        const verify = vi.spyOn(globalThis, "fetch").mockImplementation(async () => Response.json(verdict));
+        const r = await post(live(), path, { ...json, turnstileToken }, `7.7.7.${++n}`);
+        const calls = verify.mock.calls.map(([url, init]) => [String(url), String(init?.body)]);
+        verify.mockRestore();
+        return { status: r.status, cookie: r.headers.get("set-cookie"), calls };
+      };
+      const pass = { success: true, action, hostname: host };
+      const refused = [
+        { ...pass, success: false },
+        { ...pass, action: action === "login" ? "booking" : "login" },
+        { ...pass, hostname: host.split(".").slice(1).join(".") }, // the account subdomain itself
+        { ...pass, hostname: host.replace("khilatkari", "another-worker") },
+        { success: true }, // no action or hostname at all
+        { ...pass, metadata: { result_with_testing_key: true } },
+      ];
+      for (const verdict of refused) expect(await attempt(verdict)).toMatchObject({ status: 400, cookie: null });
+      expect(await attempt(pass, "")).toMatchObject({ status: 400, cookie: null, calls: [] }); // no token: refused before asking Cloudflare
+      const ok = await attempt(pass);
+      expect(ok.status).toBe(good);
+      expect(ok.calls).toHaveLength(1);
+      expect(ok.calls[0][0]).toBe("https://challenges.cloudflare.com/turnstile/v0/siteverify");
+      expect(ok.calls[0][1]).toContain("secret=secret&response=t");
+    }
+    expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM appointments").first<{ n: number }>())!.n).toBe(1);
+  });
+
   it("treats a missing or misspelt ENVIRONMENT as production", async () => {
     for (const ENVIRONMENT of ["", "Production", "prod", undefined as unknown as string]) {
       expect((await post(live({ ENVIRONMENT, TURNSTILE_SECRET: "" }), "/api/admin/auth/login", { username: "owner", password: PASSWORD })).status).toBe(503);

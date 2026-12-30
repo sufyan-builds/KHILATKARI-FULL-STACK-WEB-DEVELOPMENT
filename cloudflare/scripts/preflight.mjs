@@ -24,7 +24,12 @@ check("No secret is stored in the settings file", !Object.keys(v).some((k) => /S
 check("No other website may call the admin API", !v.ALLOWED_ORIGINS, "ALLOWED_ORIGINS must be empty in production");
 check("Preview addresses are off", c.preview_urls === false, 'Set "preview_urls": false');
 check("Exactly one public address type is on", c.workers_dev === true || (c.routes?.length ?? 0) > 0, 'Set "workers_dev": true or add "routes"');
-if (site && c.workers_dev && !site.hostname.endsWith(".workers.dev")) note("SITE_URL is your own domain, so the workers.dev address will redirect to it.");
+if (site?.hostname.endsWith(".workers.dev")) {
+  // Visitors are redirected to SITE_URL and Turnstile tokens must come from it, so a typing mistake here would close the site.
+  check("SITE_URL belongs to this Worker", c.workers_dev === true && site.hostname.split(".")[0] === c.name && site.hostname.split(".").length === 4,
+    `It must be https://${c.name}.<account subdomain>.workers.dev`);
+  note(`The Turnstile widget must allow ${site.hostname} (or ${site.hostname.split(".").slice(1).join(".")}, which includes it).`);
+} else if (site && c.workers_dev) note("SITE_URL is your own domain, so the workers.dev address will redirect to it.");
 if (!c.r2_buckets.length) note("R2 is not connected: the site works, but the admin panel cannot upload photos or videos.");
 if (v.MEDIA_PURGE_ENABLED === "true") note("Permanent deletion of old uploads is ON. Make sure you have a media backup.");
 

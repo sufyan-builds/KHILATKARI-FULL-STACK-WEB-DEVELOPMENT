@@ -44,7 +44,7 @@
   "env": {
     "production": {
       "name": "khilatkari",
-      // The free address https://khilatkari.<your-subdomain>.workers.dev.
+      // The free address: this Worker's name + the account's subdomain = https://khilatkari.sufyanbuilds.workers.dev
       // With your own domain: remove the // before "routes", and set SITE_URL to that domain.
       "workers_dev": true,
       // "routes": [{ "pattern": "example.com", "custom_domain": true }],
@@ -65,7 +65,7 @@
       "observability": { "enabled": true },
       "vars": {
         "ENVIRONMENT": "production",
-        "SITE_URL": "REPLACE_WITH_SITE_URL",
+        "SITE_URL": "https://khilatkari.sufyanbuilds.workers.dev",
         "TURNSTILE_SITE_KEY": "REPLACE_WITH_TURNSTILE_SITE_KEY",
         "ALLOWED_ORIGINS": "",
         "SESSION_TTL_HOURS": "12",
