@@ -1,7 +1,7 @@
 import { type Page, expect, test } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { PHOTO, admin, press, pressSignIn, signIn, watch } from "./helpers";
+import { PHOTO, PORT, STATE, admin, press, pressSignIn, signIn, watch } from "./helpers";
 
 // One admin session through every editing workflow, in order, on the test database.
 test.describe.configure({ mode: "serial" });
@@ -14,7 +14,7 @@ const pieces = async (): Promise<any[]> => (await json("/api/products?limit=100"
 const row = (name: string) => page.getByRole("row").filter({ hasText: name });
 
 function sql(command: string) {
-  execFileSync(process.execPath, ["node_modules/wrangler/bin/wrangler.js", "d1", "execute", "DB", "--local", "--yes", "--persist-to", ".wrangler/e2e", "--command", command],
+  execFileSync(process.execPath, ["node_modules/wrangler/bin/wrangler.js", "d1", "execute", "DB", "--local", "--yes", "--persist-to", `.wrangler/${STATE}`, "--command", command],
     { cwd: fileURLToPath(new URL("..", import.meta.url)), stdio: "ignore" });
 }
 
@@ -27,7 +27,9 @@ test.afterAll(() => page.close());
 test("a wrong password is refused with a clear message, the right one opens the dashboard", async () => {
   await page.goto("/admin/products");
   await expect(page).toHaveURL(/\/admin\/login/);
-  await signIn(page, "not the password");
+  await page.getByLabel("Username").fill(admin().username);
+  await page.getByLabel("Password").fill("not the password");
+  await pressSignIn(page);
   await expect(page.getByRole("alert")).toContainText("Invalid username or password");
   await page.getByLabel("Password").fill(admin().password);
   await pressSignIn(page);
@@ -97,6 +99,7 @@ test("products: feature, hide, search, delete", async () => {
   expect((await pieces()).some((x) => x.slug === "test-ivory-suit")).toBe(false);
 
   await page.getByLabel("Search pieces").fill("ivory suit");
+  await expect(row("Test Ivory Suit")).toBeVisible();
   await expect(page.getByRole("row")).toHaveCount(await page.getByRole("columnheader").count() ? 2 : 1); // one match, and the header where there is one
   await page.getByRole("button", { name: "Delete Test Ivory Suit" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
@@ -201,7 +204,7 @@ test("website content: every tab, photo upload, save conflict, restore", async (
   await page.goto("/admin/visuals");
   await expect(page.getByLabel("Headline", { exact: true })).toHaveValue("Test headline");
   const { csrfToken } = (await json("/api/admin/auth/me")).data;
-  const other = await page.request.put("/api/admin/homepage", { data: { ...saved, expectedUpdatedAt: saved.updatedAt }, headers: { "x-csrf-token": csrfToken, origin: "http://127.0.0.1:8788" } });
+  const other = await page.request.put("/api/admin/homepage", { data: { ...saved, expectedUpdatedAt: saved.updatedAt }, headers: { "x-csrf-token": csrfToken, origin: `http://127.0.0.1:${PORT}` } });
   expect(other.status()).toBe(200);
   await page.getByLabel("Headline", { exact: true }).fill("Would overwrite");
   await save.click();

@@ -128,7 +128,7 @@ export default function Footer() {
       </div>
 
       {/* Bottom bar with distinct separator */}
-      <div className="border-t border-[#2E2721] bg-[#161310] safe-b">
+      <div className="border-t border-[#2E2721] bg-[#161310] float-room">
         <div className="container-main py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-center sm:text-left">
           <p className="text-[0.75rem] text-[#B8A99A]">
             © {new Date().getFullYear()} KhilatKari. All rights reserved.

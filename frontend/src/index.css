@@ -4,6 +4,24 @@
    KHILATKARI — Design System
    ============================================================ */
 
+/* Installed fonts stretched to the letter widths of the web fonts, so text keeps its place when those arrive late */
+@font-face {
+  font-family: "Inter Fallback";
+  src: local("Arial");
+  ascent-override: 92.7%;
+  descent-override: 23.08%;
+  line-gap-override: 0%;
+  size-adjust: 104.5%;
+}
+@font-face {
+  font-family: "Playfair Fallback";
+  src: local("Times New Roman");
+  ascent-override: 100.2%;
+  descent-override: 23.24%;
+  line-gap-override: 0%;
+  size-adjust: 108%;
+}
+
 @theme {
   /* Colors */
   --color-ivory: #FAF8F5;
@@ -26,8 +44,8 @@
   --color-white: #FFFFFF;
 
   /* Fonts */
-  --font-display: "Playfair Display", Georgia, serif;
-  --font-body: "Inter", system-ui, sans-serif;
+  --font-display: "Playfair Display", "Playfair Fallback", Georgia, serif;
+  --font-body: "Inter", "Inter Fallback", system-ui, sans-serif;
   --font-urdu: "Noto Nastaliq Urdu", "Scheherazade New", "Traditional Arabic", serif;
 
   /* Spacing scale additions */
@@ -928,6 +946,10 @@ input[type="search"]::-webkit-search-cancel-button {
 .safe-x { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
 .safe-b { padding-bottom: env(safe-area-inset-bottom); }
 .float-safe { bottom: calc(1rem + env(safe-area-inset-bottom)); right: calc(1rem + env(safe-area-inset-right)); }
+/* the last line of the page ends beside or above the floating button, not under it */
+.float-room { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
+@media (40rem <= width) { .float-room { padding-bottom: env(safe-area-inset-bottom); } }
+@media (40rem <= width < 90rem) { .float-room { padding-right: 4rem; } }
 
 /* Touch screens: an iPhone zooms the whole page when a field has text under 16px */
 @media (pointer: coarse) {

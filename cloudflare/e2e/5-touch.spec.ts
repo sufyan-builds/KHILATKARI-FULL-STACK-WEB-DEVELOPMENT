@@ -1,10 +1,10 @@
-import { devices, expect, test } from "@playwright/test";
-import { noOverflow, press } from "./helpers";
+import { expect, test } from "@playwright/test";
+import { noOverflow, phone, press } from "./helpers";
 
 // The booking form with fingers. Runs after 1-admin.spec.ts, which expects no other bookings.
 for (const name of ["Galaxy S24", "iPhone 17 Pro Max", "Galaxy Z Flip 7 Cover", "iPhone 15 landscape"]) {
   test.describe(name, () => {
-    const { defaultBrowserType: _, ...use } = devices[name];
+    const use = phone(name);
     test.use(use);
 
     test("booking form: messages for empty fields and a complete form", async ({ page }) => {

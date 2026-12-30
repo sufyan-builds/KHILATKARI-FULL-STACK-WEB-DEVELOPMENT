@@ -27,6 +27,9 @@ set as Worker secrets at cutover, and the Worker refuses the test keys in produc
     npm run typecheck
     npm test                 # Worker tests
     npm run e2e              # browser tests in Edge, on their own database (KK_BROWSER=chrome for Chrome)
+    # Firefox and WebKit: once, set PLAYWRIGHT_BROWSERS_PATH to the full path of .wrangler/browsers and run
+    # npx playwright install firefox webkit. Then keep that variable and set KK_BROWSER=firefox or webkit.
+    # KK_PORT=8791 gives a second run its own server and database.
                              # KK_DEVICE="iPhone 17" npm run e2e -- e2e/1- runs the admin workflows at phone size
                              # e2e/devices.ts lists the 53 emulated screens; --workers=5 makes that part faster
     node scripts/smoke.mjs   # needs `npm run dev` running; writes test rows locally

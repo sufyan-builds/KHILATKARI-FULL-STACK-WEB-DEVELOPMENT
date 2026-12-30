@@ -106,7 +106,7 @@ export default function AppointmentsAdminPage() {
   useEffect(() => load(1), [load]);
 
   const setFilter = (key: string, value: string) => {
-    const next = new URLSearchParams(params);
+    const next = new URLSearchParams(window.location.search); // the address itself: `params` can be one change behind when filters change quickly
     next.delete("open");
     if (value) next.set(key, value);
     else next.delete(key);

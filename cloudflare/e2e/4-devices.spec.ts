@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { type Page, expect, test } from "@playwright/test";
 import { ANDROIDS, DESKTOP, IPHONES, TABLETS } from "./devices";
-import { signIn, watch } from "./helpers";
+import { PORT, signIn, watch } from "./helpers";
 
 const PRODUCT = "/products/original-pure-chiffon-saree-adorned-with-gold-mukesh";
 const PUBLIC = ["/", "/collections", PRODUCT, "/appointments", "/about", "/contact", "/admin/login"];
@@ -53,11 +53,11 @@ async function settle(page: Page) {
 }
 
 // Signed in once and shared, because the server allows five sign-ins a minute.
-const STATE = ".wrangler/e2e/state.json";
+const STATE = `.wrangler/e2e-state-${PORT}.json`;
 let state: string;
 test.beforeAll(async ({ browser }, info) => {
   await new Promise((r) => setTimeout(r, info.workerIndex ? 9000 : 0)); // the first worker signs in for all
-  const context = await browser.newContext({ baseURL: "http://127.0.0.1:8788", storageState: existsSync(STATE) ? STATE : undefined });
+  const context = await browser.newContext({ baseURL: `http://127.0.0.1:${PORT}`, storageState: existsSync(STATE) ? STATE : undefined });
   const page = await context.newPage();
   await page.goto("/admin");
   const dashboard = page.getByRole("heading", { level: 1, name: "Dashboard" });
@@ -74,7 +74,7 @@ for (const { name, use, group } of [...DESKTOP, ...ANDROIDS, ...IPHONES, ...TABL
   test(`${group}: ${name}`, async ({ browser }) => {
     const failures: string[] = [];
     for (const [paths, storageState] of [[PUBLIC, undefined], [ADMIN, state]] as const) {
-      const context = await browser.newContext({ ...use, storageState, baseURL: "http://127.0.0.1:8788" });
+      const context = await browser.newContext({ ...use, storageState, baseURL: `http://127.0.0.1:${PORT}` });
       const page = await context.newPage();
       const problems = watch(page);
       page.on("response", (r) => { if (r.url().includes("127.0.0.1") && r.status() >= 400 && !r.url().includes("/auth/me")) problems.push(`${r.status()} ${r.url()}`); });

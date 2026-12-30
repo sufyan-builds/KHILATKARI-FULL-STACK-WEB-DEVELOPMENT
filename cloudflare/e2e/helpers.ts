@@ -1,11 +1,14 @@
 import { AxeBuilder } from "@axe-core/playwright";
-import { type Locator, type Page, expect } from "@playwright/test";
+import { type Locator, type Page, devices, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
+export const PORT = process.env.KK_PORT ?? "8788";
+/** This run's own database folder inside .wrangler */
+export const STATE = PORT === "8788" ? "e2e" : `e2e-${PORT}`;
 export const PHOTO = fileURLToPath(new URL("../../frontend/public/images/models/model-1.jpg", import.meta.url));
 export const admin = (): { username: string; password: string } =>
-  JSON.parse(readFileSync(new URL("../.wrangler/e2e/admin.json", import.meta.url), "utf8"));
+  JSON.parse(readFileSync(new URL(`../.wrangler/${STATE}/admin.json`, import.meta.url), "utf8"));
 
 export async function signIn(page: Page, password = admin().password) {
   await page.goto("/admin/login");
@@ -37,6 +40,7 @@ export function watch(page: Page): string[] {
   page.on("console", (m) => {
     const from = m.location().url;
     // Turnstile's own frame logs about browser features it probes
+    if (/Image corrupt or truncated|download failed .*status=2152398850/.test(m.text())) return; // Firefox says this when a page is left while a photo or font is still loading (the number means cancelled)
     if (m.type() === "error" && !from.includes("challenges.cloudflare.com")) problems.push(`console: ${m.text()} ${from}`);
   });
   return problems;
@@ -56,4 +60,10 @@ export async function accessible(page: Page) {
   const { violations } = await new AxeBuilder({ page }).options({ preload: false }) // axe would otherwise download the fonts itself, which the page policy rightly blocks
    .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"]).exclude("[data-testid=turnstile]").analyze();
   expect(violations.map((v) => `${v.id} (${v.impact}) x${v.nodes.length}: ${v.nodes.slice(0, 4).map((n) => `${n.target.join(" ")} ${(n.any[0]?.message ?? "").slice(0, 110)}`).join(" | ")}`)).toEqual([]);
+}
+
+/** A phone's size, touch input and user agent. Firefox cannot emulate the mobile page mode. */
+export function phone(name: string) {
+  const { defaultBrowserType: _, isMobile, ...use } = devices[name];
+  return process.env.KK_BROWSER === "firefox" ? use : { ...use, isMobile };
 }

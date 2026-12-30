@@ -33,6 +33,18 @@ function getCachedInitialProducts(): Product[] {
   return [];
 }
 
+// Shorter introductions, close in length to the real ones, so the page keeps its height when those arrive.
+const HERO_WHILE_LOADING = "Handcrafted South Asian traditional wear, presented through an exclusive private appointment experience in Lahore, Islamabad, Rawalpindi and Peshawar.";
+const ABOUT_WHILE_LOADING =
+  "KhilatKari celebrates the beauty of traditional South Asian craftsmanship through carefully handcrafted clothing and textiles, each piece created with timeless artistry and presented to you in private.";
+
+// Text of a usual length: keeps room for the slides while they load, so nothing below moves when they arrive. Never shown.
+const HERO_TEXT_ROOM = {
+  title: "A Collection of Handcrafted Elegance",
+  subtitle:
+    "Handcrafted South Asian traditional wear presented through a private appointment, with every embellishment made by skilled hands through patience and precision, for you to see at home.",
+};
+
 export default function HomePage() {
   const [heroSlide, setHeroSlide] = useState<{ idx: number; prevIdx: number | null }>({
     idx: 0,
@@ -217,7 +229,7 @@ export default function HomePage() {
 
         return (
           <section
-            className="on-dark relative bg-[#1C1814] min-h-[min(500px,calc(100svh-var(--header-h)))] md:min-h-[clamp(22rem,calc(100svh-var(--header-h)-3.25rem),46rem)] overflow-hidden flex items-center touch-pan-y"
+            className="on-dark relative bg-[#1C1814] min-h-[min(520px,calc(100svh-var(--header-h)))] md:min-h-[clamp(22rem,calc(100svh-var(--header-h)-3.25rem),46rem)] overflow-hidden flex items-center touch-pan-y"
             id="hero"
             aria-roledescription="carousel"
             aria-label="Featured collections showcase"
@@ -321,7 +333,7 @@ export default function HomePage() {
 
                 {/* As tall as the longest slide, so the buttons and the page below keep their place when slides change */}
                 <div className="grid items-end mb-6">
-                  {validHeroSlides.map((slide, i) => (
+                  {(loadingContent ? [HERO_TEXT_ROOM] : validHeroSlides).map((slide, i) => (
                     <div key={i} aria-hidden="true" className="invisible col-start-1 row-start-1">
                       <div className="text-display-lg mb-2.5 sm:mb-4 leading-tight" style={{ fontFamily: "var(--font-display)" }}>{slide.title}</div>
                       <div className="text-sm sm:text-base xl:text-[1.0625rem] leading-relaxed max-w-lg line-clamp-4 sm:line-clamp-none">{slide.subtitle}</div>
@@ -343,7 +355,7 @@ export default function HomePage() {
                     </h1>
 
                     <p className="text-[#D4C8BC] text-sm sm:text-base xl:text-[1.0625rem] leading-relaxed max-w-lg line-clamp-4 sm:line-clamp-none">
-                      {activeSlide?.subtitle ||
+                      {activeSlide?.subtitle || (loadingContent && HERO_WHILE_LOADING) ||
                         "Handcrafted South Asian traditional wear — Chikankari, Kamdani, Bridal & more — presented through an exclusive private appointment experience in Lahore, Islamabad, Rawalpindi, and Peshawar."}
                     </p>
                   </div>
@@ -431,8 +443,8 @@ export default function HomePage() {
           </div>
 
           {loadingCategories ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4 md:gap-6">
-              {[...Array(5)].map((_, i) => (
+            <div className="card-row" style={{ "--per-row": 3 } as React.CSSProperties}>
+              {[...Array(3)].map((_, i) => (
                 <div key={i} className="aspect-[3/4] bg-[#E8E0D5] animate-pulse rounded-xs" />
               ))}
             </div>
@@ -535,14 +547,17 @@ export default function HomePage() {
           </div>
 
           {loadingProducts ? (
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4 md:gap-6">
-              {[...Array(6)].map((_, i) => (
+            /* One row with the exact height of real cards, so the page below keeps its place */
+            <div className="card-row" style={{ "--per-row": 3 } as React.CSSProperties}>
+              {[...Array(2)].map((_, i) => (
                 <div key={i} className="product-card">
                   <div className="skeleton aspect-[3/4] w-full" />
-                  <div className="p-3 sm:p-4 space-y-2">
-                    <div className="skeleton h-3 w-1/3" />
-                    <div className="skeleton h-4 w-2/3" />
-                    <div className="skeleton h-3 w-1/4" />
+                  <div className="p-3 sm:p-4" aria-hidden="true">
+                    <p className="text-[0.75rem] mb-1"><span className="skeleton inline-block h-3 w-1/3" /></p>
+                    <p className="text-sm sm:text-base mb-1.5 leading-snug" style={{ fontFamily: "var(--font-display)" }}>
+                      <span className="skeleton inline-block h-3 w-5/6" /><br /><span className="skeleton inline-block h-3 w-1/2" />
+                    </p>
+                    <p className="text-xs sm:text-sm mt-1"><span className="skeleton inline-block h-3 w-1/4" /></p>
                   </div>
                 </div>
               ))}
@@ -697,13 +712,11 @@ export default function HomePage() {
       {(() => {
         if (loadingContent) {
           return (
-            <section className="bg-[#1C1814] overflow-hidden py-8" id="gallery-strip">
-              <div className="container-main">
-                <div className="flex gap-4 h-48 md:h-64 animate-pulse">
-                  {[...Array(5)].map((_, i) => (
-                    <div key={i} className="flex-1 bg-[#2A231C] rounded-xs" />
-                  ))}
-                </div>
+            <section className="bg-[#1C1814] overflow-hidden" id="gallery-strip">
+              <div className="flex gap-1 h-56 sm:h-64 md:h-80 animate-pulse">
+                {[...Array(5)].map((_, i) => (
+                  <div key={i} className="flex-1 bg-[#2A231C]" />
+                ))}
               </div>
             </section>
           );
@@ -770,7 +783,7 @@ export default function HomePage() {
           </h2>
           <div className="divider-gold" />
           <p className="text-[#6B5B4E] leading-relaxed mt-4 sm:mt-6 mb-4 sm:mb-6 text-sm sm:text-base">
-            {homepageContent?.aboutPage?.heroIntroText || "KhilatKari celebrates the beauty of traditional South Asian craftsmanship through carefully handcrafted clothing and textiles. Every piece in our collection is created with timeless artistry — from delicate Kamdani and Mukesh work to intricate Gota embellishments and bridal craftsmanship."}
+            {homepageContent?.aboutPage?.heroIntroText || (loadingContent && ABOUT_WHILE_LOADING) || "KhilatKari celebrates the beauty of traditional South Asian craftsmanship through carefully handcrafted clothing and textiles. Every piece in our collection is created with timeless artistry — from delicate Kamdani and Mukesh work to intricate Gota embellishments and bridal craftsmanship."}
           </p>
           <p className="text-[#6B5B4E] leading-relaxed mb-8 sm:mb-10 text-sm">
             We bring a curated selection of the finest traditional wear to your doorstep through our exclusive private appointment service, available across Lahore, Islamabad, Rawalpindi, and Peshawar.
@@ -805,18 +818,6 @@ export default function HomePage() {
 
       {/* ── FINAL CTA ─────────────────────────────────── */}
       {(() => {
-        if (loadingContent) {
-          return (
-            <section className="section-y-lg bg-[#1C1814] animate-pulse" id="final-cta">
-              <div className="container-main max-w-xl mx-auto text-center space-y-4">
-                <div className="h-4 w-32 bg-[#C9A96E]/20 mx-auto rounded-xs" />
-                <div className="h-10 w-3/4 bg-white/10 mx-auto rounded-xs" />
-                <div className="h-16 w-full bg-white/5 mx-auto rounded-xs" />
-              </div>
-            </section>
-          );
-        }
-
         const stmt = homepageContent?.statementSection;
         const bgImg = stmt?.backgroundImage;
         const hasBg = Boolean(bgImg?.imageUrl?.trim());
@@ -858,7 +859,8 @@ export default function HomePage() {
               </div>
             )}
             <div className="absolute inset-0 bg-[#1C1814]/75" />
-            <div className="relative z-10 container-main text-center">
+            {/* While loading, the text is laid out but not shown, so the section already has its height */}
+            <div className={`relative z-10 container-main text-center ${loadingContent ? "invisible" : ""}`}>
               <p className="section-label text-[#C9A96E] mb-4">Begin Your Journey</p>
               <h2
                 className="text-display-lg text-white mb-6"

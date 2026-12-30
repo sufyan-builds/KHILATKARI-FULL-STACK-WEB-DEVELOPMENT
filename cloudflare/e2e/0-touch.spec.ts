@@ -1,5 +1,5 @@
-import { type Page, devices, expect, test } from "@playwright/test";
-import { noOverflow, press, watch } from "./helpers";
+import { type Page, expect, test } from "@playwright/test";
+import { noOverflow, phone, press, watch } from "./helpers";
 
 // Runs first: 1-admin.spec.ts puts the homepage back to its original single slide.
 // Fingers instead of a mouse, on one small Samsung, one tall iPhone, one folded cover screen and one phone on its side.
@@ -9,6 +9,15 @@ async function swipe(page: Page, selector: string, from: number, to: number) {
   const box = (await page.locator(selector).boundingBox())!;
   await page.evaluate(() => scrollTo({ top: 0, behavior: "instant" }));
   const y = 64 + (Math.min(box.height, page.viewportSize()!.height - 64)) / 3; // below the header
+  if (page.context().browser()!.browserType().name() !== "chromium") // only Chromium can move a real simulated finger, the others get the page events
+    return page.evaluate(([sel, y, a, b]) => {
+      const at = (type: string, x: number) => {
+        const point = [{ clientX: x, clientY: y }];
+        document.querySelector(sel)!.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { touches: point, targetTouches: point, changedTouches: point }));
+      };
+      at("touchstart", a);
+      return new Promise<void>((done) => setTimeout(() => { at("touchmove", b); setTimeout(() => { at("touchend", b); done(); }, 150); }, 150));
+    }, [selector, y, box.x + box.width * from, box.x + box.width * to] as const);
   const cdp = await page.context().newCDPSession(page);
   const at = (f: number) => [{ x: box.x + box.width * f, y }];
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(from) });
@@ -21,7 +30,7 @@ async function swipe(page: Page, selector: string, from: number, to: number) {
 
 for (const name of ["Galaxy S24", "iPhone 17 Pro Max", "Galaxy Z Flip 7 Cover", "iPhone 15 landscape"]) {
   test.describe(name, () => {
-    const { defaultBrowserType: _, ...use } = devices[name];
+    const use = phone(name);
     test.use(use);
 
     test("menu, slideshow and footer", async ({ page }) => {
