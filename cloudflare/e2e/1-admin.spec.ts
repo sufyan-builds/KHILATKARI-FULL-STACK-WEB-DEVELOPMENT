@@ -130,7 +130,10 @@ test("categories: create, edit, order, homepage, hide, move products, delete", a
   expect((await get()).imagePosition.zoom).toBe(1.1);
 
   const before = (await json("/api/admin/categories")).data.map((c: any) => c.name);
+  const listed = page.waitForResponse((r) => r.request().method() === "GET" && r.url().endsWith("/api/admin/categories"));
   await page.getByRole("button", { name: "Move Test Velvet up" }).click();
+  await listed; // the page loads the list again after a move; a click during that moment is lost
+  await expect(page.getByRole("button", { name: "Move Test Velvet up" })).toBeVisible();
   await expect.poll(async () => (await json("/api/admin/categories")).data.map((c: any) => c.name).indexOf("Test Velvet")).toBe(before.indexOf("Test Velvet") - 1);
 
   await page.getByRole("button", { name: /^Test Velvet on the homepage/ }).click();
