@@ -10,20 +10,21 @@ import {
   Save,
   Upload,
   Image as ImageIcon,
-  Check,
-  AlertCircle,
   Loader2,
   Trash2,
   Plus,
   MoveUp,
   MoveDown,
-  Sliders,
   Sparkles,
   Video,
   Film,
 } from "lucide-react";
 import { homepageService, type HomepageContentConfig, type ImagePositionConfig } from "../../services/homepage";
 import { productsService } from "../../services/products";
+import PageHead, { LoadError } from "../../components/admin/PageHead";
+import { useModal } from "../../components/admin/useModal";
+import { apiErrorMessage } from "../../services/api";
+import { confirmAction, notify } from "../../components/admin/feedback";
 import { getMediaUrl, handleMediaImageError } from "../../utils/media";
 import { StatementCTAPanel, AboutPagePanel, CollectionsPagePanel } from "./CmsPanels";
 import { MODEL_CATALOG } from "../../data/models";
@@ -35,7 +36,17 @@ export default function VisualsAdminPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [toast, setToast] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const setToast = (t: { type: "success" | "error"; text: string } | null) => t && (t.type === "success" ? notify.ok : notify.error)(t.text);
+
+  // What the server has, so unsaved edits are visible and are not lost by closing the tab
+  const [saved, setSaved] = useState<HomepageContentConfig | null>(null);
+  const dirty = !!content && !!saved && JSON.stringify(content) !== JSON.stringify(saved);
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
 
   // Active section tab
   const [activeTab, setActiveTab] = useState<"hero" | "experience" | "gallery" | "statement" | "about" | "collections">("hero");
@@ -44,6 +55,7 @@ export default function VisualsAdminPage() {
 
   // Quick picker drawer toggle
   const [showCatalogModal, setShowCatalogModal] = useState(false);
+  const catalogBox = useModal(showCatalogModal, () => setShowCatalogModal(false));
   const fileInputRef = useRef<HTMLInputElement>(null);
   const videoFileInputRef = useRef<HTMLInputElement>(null);
 
@@ -77,12 +89,13 @@ export default function VisualsAdminPage() {
       const res = await homepageService.getAdmin();
       if (res.success && res.data) {
         setContent(res.data);
+        setSaved(res.data);
         try {
           localStorage.setItem(STORAGE_KEY_CONTENT, JSON.stringify(res.data));
         } catch {}
       }
     } catch (err: any) {
-      setToast({ type: "error", text: "Failed to load homepage visual content." });
+      setContent(null);
     } finally {
       setLoading(false);
     }
@@ -102,6 +115,7 @@ export default function VisualsAdminPage() {
       }
       if (res.success && res.data) {
         setContent(res.data);
+        setSaved(res.data);
         try {
           localStorage.setItem(STORAGE_KEY_CONTENT, JSON.stringify(res.data));
         } catch {}
@@ -141,12 +155,19 @@ export default function VisualsAdminPage() {
   };
 
   const handleReset = async () => {
-    if (!window.confirm("Reset all homepage images and positioning to default boutique settings?")) return;
+    const yes = await confirmAction({
+      title: "Restore the original content?",
+      text: "All homepage images, texts and positions you changed will go back to the original boutique settings. This cannot be undone.",
+      action: "Restore originals",
+      danger: true,
+    });
+    if (!yes) return;
     setSaving(true);
     try {
       const res = await homepageService.reset();
       if (res.success && res.data) {
         setContent(res.data);
+        setSaved(res.data);
         try {
           localStorage.setItem(STORAGE_KEY_CONTENT, JSON.stringify(res.data));
         } catch {}
@@ -262,13 +283,13 @@ export default function VisualsAdminPage() {
         setContent(copy);
         const saved = await persistContent(copy);
         if (saved) {
-          setToast({ type: "success", text: "Image uploaded to cloud and persisted successfully!" });
+          setToast({ type: "success", text: "Image uploaded and saved." });
         } else {
           setToast({ type: "error", text: "Image uploaded. Please click Save Changes to confirm." });
         }
       }
     } catch (err: any) {
-      setToast({ type: "error", text: err?.response?.data?.message || "Failed to upload image from device." });
+      setToast({ type: "error", text: apiErrorMessage(err, "Failed to upload image from device.") });
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -311,7 +332,7 @@ export default function VisualsAdminPage() {
         }
       }
     } catch (err: any) {
-      setToast({ type: "error", text: err?.response?.data?.message || err?.message || "Failed to upload video from device." });
+      setToast({ type: "error", text: apiErrorMessage(err, "Failed to upload video from device.") });
     } finally {
       setUploading(false);
       if (videoFileInputRef.current) videoFileInputRef.current.value = "";
@@ -349,7 +370,7 @@ export default function VisualsAdminPage() {
     setContent(copy);
     const saved = await persistContent(copy);
     if (saved) {
-      setToast({ type: "success", text: "Model photoshoot selected and persisted successfully!" });
+      setToast({ type: "success", text: "Model photoshoot selected and saved." });
     } else {
       setToast({ type: "error", text: "Model selected. Please click Save Changes to confirm." });
     }
@@ -376,7 +397,7 @@ export default function VisualsAdminPage() {
 
   const handleRemoveHeroSlide = (index: number) => {
     if (!content || content.heroSlides.length <= 1) {
-      alert("At least one hero slide is required.");
+      notify.error("At least one hero slide is required.");
       return;
     }
     const filtered = content.heroSlides.filter((_, i) => i !== index);
@@ -403,7 +424,7 @@ export default function VisualsAdminPage() {
 
   const handleRemoveGalleryFrame = (index: number) => {
     if (!content || content.galleryStrip.length <= 1) {
-      alert("At least one lookbook frame is required.");
+      notify.error("At least one lookbook frame is required.");
       return;
     }
     const filtered = content.galleryStrip.filter((_, i) => i !== index);
@@ -464,80 +485,29 @@ export default function VisualsAdminPage() {
       <div className="flex items-center justify-center min-h-[400px]">
         <div className="text-center space-y-3">
           <Loader2 className="animate-spin mx-auto text-[#C9A96E]" size={32} />
-          <p className="text-xs uppercase tracking-widest text-[#9B8B7E]">Loading visual settings...</p>
+          <p className="text-xs uppercase tracking-widest text-text-muted">Loading visual settings...</p>
         </div>
       </div>
     );
   }
 
+  if (!content) return <LoadError what="Website content" retry={loadHomepageContent} />;
+
   const currentItem = getActiveItem();
 
   return (
-    <div className="space-y-6 max-w-6xl pb-16">
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-[#E0D8CE] pb-5">
-        <div>
-          <div className="flex items-center gap-2 text-xs uppercase tracking-widest text-[#C9A96E] font-medium mb-1">
-            <Sliders size={14} /> Visual Content Management
-          </div>
-          <h1
-            className="text-2xl md:text-3xl font-semibold text-[#1C1814]"
-            style={{ fontFamily: "var(--font-display)" }}
-          >
-            Website CMS &amp; Visual Editor
-          </h1>
-          <p className="text-xs text-[#6B5B4E] mt-1 max-w-xl leading-relaxed">
-            Manage website photography, statement marketing copy, About page story &amp; collage, and Lookbook collection headers with live positioning and zoom focal point controls.
-          </p>
-        </div>
-
-        {/* Global Save & Reset Actions */}
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={handleReset}
-            disabled={saving}
-            className="btn-outline text-xs px-3.5 py-2.5 flex items-center gap-1.5 cursor-pointer"
-            title="Reset to default settings"
-          >
-            <RotateCcw size={14} /> Reset Defaults
-          </button>
-          <button
-            type="button"
-            onClick={handleSave}
-            disabled={saving}
-            className="btn-gold text-xs px-5 py-2.5 flex items-center gap-2 cursor-pointer shadow-sm"
-          >
-            {saving ? (
-              <>
-                <Loader2 size={14} className="animate-spin" /> Saving...
-              </>
-            ) : (
-              <>
-                <Save size={14} /> Save Changes
-              </>
-            )}
-          </button>
-        </div>
-      </div>
-
-      {/* Feedback Toast */}
-      {toast && (
-        <div
-          className={`p-3.5 text-xs flex items-center justify-between border-l-4 rounded-xs shadow-xs ${
-            toast.type === "success"
-              ? "bg-emerald-50 border-emerald-500 text-emerald-800"
-              : "bg-red-50 border-red-500 text-red-800"
-          }`}
-        >
-          <div className="flex items-center gap-2">
-            {toast.type === "success" ? <Check size={16} /> : <AlertCircle size={16} />}
-            <span>{toast.text}</span>
-          </div>
-          <button onClick={() => setToast(null)} className="font-bold text-sm ml-4 cursor-pointer">
-            ✕
-          </button>
-        </div>
+    <div className="space-y-4 max-w-7xl mx-auto pb-16">
+      <PageHead title="Pages and visuals" note="Photos, videos, texts and framing for the homepage, the About page and the Collections page. Changes go live when you save.">
+        <button type="button" onClick={handleReset} disabled={saving} className="btn-outline btn-sm">
+          <RotateCcw size={14} aria-hidden /> Restore originals
+        </button>
+        <button type="button" onClick={handleSave} disabled={saving} className="btn-primary btn-sm">
+          {saving ? <Loader2 size={14} className="animate-spin" aria-hidden /> : <Save size={14} aria-hidden />}
+          {saving ? "Saving..." : "Save changes"}
+        </button>
+      </PageHead>
+      {dirty && !saving && (
+        <p className="status status-wait text-sm" role="status">You have changes that are not saved yet.</p>
       )}
 
       {/* Section Selection Tabs */}
@@ -553,6 +523,7 @@ export default function VisualsAdminPage() {
           <button
             key={tab.key}
             type="button"
+            aria-pressed={activeTab === tab.key}
             onClick={() => {
               setActiveTab(tab.key as any);
               setActiveSlideIdx(0);
@@ -571,7 +542,7 @@ export default function VisualsAdminPage() {
       {/* Slide / Item Selector (when in Hero or Gallery Strip) */}
       {activeTab === "hero" && content && (
         <div className="flex items-center gap-2 overflow-x-auto p-2 bg-[#F2EDE6] rounded-xs border border-[#E0D8CE]">
-          <span className="text-[0.7rem] uppercase tracking-wider text-[#6B5B4E] font-semibold mr-1 pl-1">
+          <span className="text-[0.75rem] uppercase tracking-wider text-[#6B5B4E] font-semibold mr-1 pl-1">
             Slides:
           </span>
           {content.heroSlides.map((slide, idx) => (
@@ -579,13 +550,13 @@ export default function VisualsAdminPage() {
               key={slide.id || idx}
               type="button"
               onClick={() => setActiveSlideIdx(idx)}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-xs text-xs font-medium border transition-all cursor-pointer ${
+              className={`flex shrink-0 items-center gap-2 px-3 py-1.5 rounded-xs text-xs font-medium border transition-all cursor-pointer ${
                 activeSlideIdx === idx
                   ? "bg-[#1C1814] text-white border-[#1C1814] shadow-xs"
                   : "bg-white text-[#6B5B4E] border-[#E0D8CE] hover:border-[#C9A96E]"
               }`}
             >
-              <span className="w-4 h-4 rounded-full bg-[#C9A96E] text-[#1C1814] text-[0.65rem] flex items-center justify-center font-bold">
+              <span className="shrink-0 w-5 h-5 rounded-full bg-[#C9A96E] text-[#1C1814] text-[0.75rem] flex items-center justify-center font-bold">
                 {idx + 1}
               </span>
               <span>{slide.title ? slide.title.slice(0, 18) + "..." : `Slide ${idx + 1}`}</span>
@@ -594,7 +565,7 @@ export default function VisualsAdminPage() {
           <button
             type="button"
             onClick={handleAddHeroSlide}
-            className="flex items-center gap-1 px-3 py-1.5 text-xs text-[#C9A96E] hover:bg-white rounded-xs border border-dashed border-[#C9A96E] transition-colors cursor-pointer ml-auto"
+            className="flex shrink-0 items-center gap-1 px-3 py-1.5 text-xs text-gold-text hover:bg-white rounded-xs border border-dashed border-[#C9A96E] transition-colors cursor-pointer ml-auto"
           >
             <Plus size={14} /> Add Slide
           </button>
@@ -603,7 +574,7 @@ export default function VisualsAdminPage() {
 
       {activeTab === "gallery" && content && (
         <div className="flex items-center gap-2 overflow-x-auto p-2 bg-[#F2EDE6] rounded-xs border border-[#E0D8CE]">
-          <span className="text-[0.7rem] uppercase tracking-wider text-[#6B5B4E] font-semibold mr-1 pl-1">
+          <span className="text-[0.75rem] uppercase tracking-wider text-[#6B5B4E] font-semibold mr-1 pl-1">
             Strip Items:
           </span>
           {content.galleryStrip.map((item, idx) => (
@@ -611,13 +582,13 @@ export default function VisualsAdminPage() {
               key={item.id || idx}
               type="button"
               onClick={() => setActiveSlideIdx(idx)}
-              className={`flex items-center gap-2 px-3 py-1.5 rounded-xs text-xs font-medium border transition-all cursor-pointer ${
+              className={`flex shrink-0 items-center gap-2 px-3 py-1.5 rounded-xs text-xs font-medium border transition-all cursor-pointer ${
                 activeSlideIdx === idx
                   ? "bg-[#1C1814] text-white border-[#1C1814] shadow-xs"
                   : "bg-white text-[#6B5B4E] border-[#E0D8CE] hover:border-[#C9A96E]"
               }`}
             >
-              <span className="w-4 h-4 rounded-full bg-[#C9A96E] text-[#1C1814] text-[0.65rem] flex items-center justify-center font-bold">
+              <span className="shrink-0 w-5 h-5 rounded-full bg-[#C9A96E] text-[#1C1814] text-[0.75rem] flex items-center justify-center font-bold">
                 {idx + 1}
               </span>
               <span>{item.title ? item.title.slice(0, 14) + "..." : `Frame #${idx + 1}`}</span>
@@ -626,7 +597,7 @@ export default function VisualsAdminPage() {
           <button
             type="button"
             onClick={handleAddGalleryFrame}
-            className="flex items-center gap-1 px-3 py-1.5 text-xs text-[#C9A96E] hover:bg-white rounded-xs border border-dashed border-[#C9A96E] transition-colors cursor-pointer ml-auto"
+            className="flex shrink-0 items-center gap-1 px-3 py-1.5 text-xs text-gold-text hover:bg-white rounded-xs border border-dashed border-[#C9A96E] transition-colors cursor-pointer ml-auto"
           >
             <Plus size={14} /> Add Frame
           </button>
@@ -635,18 +606,18 @@ export default function VisualsAdminPage() {
 
       {/* Main Two-Column Layout: Live Preview on Left, Controls on Right */}
       {currentItem && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           {/* Left: Frame Preview (7 Cols) */}
-          <div className="lg:col-span-7 bg-white p-5 rounded-xs border border-[#E0D8CE] shadow-xs space-y-3">
+          <div className="lg:col-span-7 lg:sticky lg:top-4 bg-white p-4 rounded-xs border border-[#E0D8CE] shadow-xs space-y-3">
             <div className="flex items-center justify-between">
               <span className="text-xs uppercase tracking-wider font-semibold text-[#1C1814] flex items-center gap-1.5">
                 <Sparkles size={14} className="text-[#C9A96E]" />
                 Live Frame Preview
-                <span className="text-[#9B8B7E] font-normal normal-case text-[0.7rem]">
+                <span className="text-text-muted font-normal normal-case text-[0.75rem]">
                   (Drag to pan focal point)
                 </span>
               </span>
-              <span className="text-[0.7rem] bg-[#F2EDE6] text-[#6B5B4E] px-2 py-0.5 rounded-xs">
+              <span className="text-[0.75rem] bg-[#F2EDE6] text-[#6B5B4E] px-2 py-0.5 rounded-xs">
                 {activeTab === "hero" && "Hero Aspect (16:9 / 90vh)"}
                 {activeTab === "experience" && "Experience Frame (4:5)"}
                 {activeTab === "gallery" && "Lookbook Frame (3:4)"}
@@ -697,7 +668,7 @@ export default function VisualsAdminPage() {
                 <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center text-white/70 bg-[#2A2420]">
                   <Video size={36} className="text-[#C9A96E] mb-2" />
                   <p className="text-xs font-medium text-white">No Video File Attached Yet</p>
-                  <p className="text-[0.7rem] text-[#9B8B7E] mt-1">
+                  <p className="text-[0.75rem] text-text-muted mt-1">
                     Upload an MP4 / WebM video from PC or enter a URL in the right column.
                   </p>
                 </div>
@@ -705,7 +676,7 @@ export default function VisualsAdminPage() {
                 <div className="w-full h-full flex flex-col items-center justify-center p-6 text-center text-white/70 bg-[#2A2420]">
                   <ImageIcon size={36} className="text-[#C9A96E] mb-2" />
                   <p className="text-xs font-medium text-white">No Image Selected Yet</p>
-                  <p className="text-[0.7rem] text-[#9B8B7E] mt-1">
+                  <p className="text-[0.75rem] text-text-muted mt-1">
                     Upload an image from PC or enter a URL in the right column.
                   </p>
                 </div>
@@ -731,15 +702,15 @@ export default function VisualsAdminPage() {
               {/* Optional simulated gradient overlay for Hero */}
               {activeTab === "hero" && (
                 <div className="absolute inset-0 bg-gradient-to-r from-[#1C1814]/80 via-[#1C1814]/40 to-transparent pointer-events-none flex flex-col justify-end p-6">
-                  <span className="text-[0.65rem] tracking-widest uppercase text-[#C9A96E] font-medium">
+                  <span className="text-[0.75rem] tracking-widest uppercase text-gold font-medium">
                     KhilatKari
                   </span>
-                  <h3
+                  <p
                     className="text-white text-lg md:text-xl font-medium mt-0.5 line-clamp-1"
                     style={{ fontFamily: "var(--font-display)" }}
                   >
                     {currentItem.title || "Heritage in Every Stitch"}
-                  </h3>
+                  </p>
                   <p className="text-[#D4C8BC] text-xs line-clamp-1 mt-0.5">
                     {currentItem.subtitle || "Handcrafted pieces presented through private appointments."}
                   </p>
@@ -759,18 +730,18 @@ export default function VisualsAdminPage() {
               </div>
 
               {/* Badge info */}
-              <div className="absolute top-2 left-2 bg-black/70 backdrop-blur-xs text-white text-[0.65rem] px-2 py-0.5 rounded-xs pointer-events-none">
+              <div className="absolute top-2 left-2 bg-black/70 backdrop-blur-xs text-white text-[0.75rem] px-2 py-0.5 rounded-xs pointer-events-none">
                 Zoom: {currentItem.zoom.toFixed(2)}x | X: {currentItem.posX}% | Y: {currentItem.posY}%
               </div>
             </div>
 
-            <p className="text-[0.7rem] text-[#9B8B7E] text-center italic">
-              💡 Tip: Click and drag directly on the photo above to reposition the model's face or dress.
+            <p className="text-[0.75rem] text-text-muted text-center italic">
+              Drag the photo to reposition it, or use the arrow buttons.
             </p>
           </div>
 
           {/* Right: Controls & Adjustments (5 Cols) */}
-          <div className="lg:col-span-5 bg-white p-6 rounded-xs border border-[#E0D8CE] shadow-xs space-y-6">
+          <div className="lg:col-span-5 bg-white p-4 sm:p-5 rounded-xs border border-[#E0D8CE] shadow-xs space-y-6">
             <h2 className="text-xs uppercase tracking-wider font-semibold text-[#1C1814] border-b border-[#E0D8CE] pb-3">
               Positioning &amp; Framing Controls
             </h2>
@@ -778,9 +749,9 @@ export default function VisualsAdminPage() {
             {/* Media Type Toggle for Hero & Experience */}
             {(activeTab === "hero" || activeTab === "experience") && (
               <div className="space-y-1.5 pb-2 border-b border-[#E0D8CE]">
-                <label className="block text-[0.7rem] uppercase tracking-wider text-[#6B5B4E] font-semibold">
+                <p className="block text-[0.75rem] uppercase tracking-wider text-[#6B5B4E] font-semibold">
                   Section Media Type
-                </label>
+                </p>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
@@ -829,6 +800,7 @@ export default function VisualsAdminPage() {
                 </button>
                 <input
                   type="range"
+                  aria-label="Zoom"
                   min="0.8"
                   max="2.5"
                   step="0.05"
@@ -870,6 +842,7 @@ export default function VisualsAdminPage() {
                 </button>
                 <input
                   type="range"
+                  aria-label="Vertical focal point"
                   min="0"
                   max="100"
                   step="1"
@@ -911,6 +884,7 @@ export default function VisualsAdminPage() {
                 </button>
                 <input
                   type="range"
+                  aria-label="Horizontal focal point"
                   min="0"
                   max="100"
                   step="1"
@@ -935,7 +909,7 @@ export default function VisualsAdminPage() {
             <button
               type="button"
               onClick={handleResetPosition}
-              className="text-xs text-[#9B8B7E] hover:text-[#1C1814] underline flex items-center gap-1 cursor-pointer"
+              className="tap text-xs text-text-muted hover:text-[#1C1814] underline flex items-center gap-1 cursor-pointer"
             >
               <RotateCcw size={12} /> Reset this image's positioning to default
             </button>
@@ -952,7 +926,7 @@ export default function VisualsAdminPage() {
                   type="button"
                   onClick={() => videoFileInputRef.current?.click()}
                   disabled={uploading}
-                  className="w-full btn-outline text-xs py-2 flex items-center justify-center gap-1.5 cursor-pointer"
+                  className="w-full btn-outline btn-sm px-3! whitespace-normal! flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   {uploading ? (
                     <>
@@ -975,7 +949,7 @@ export default function VisualsAdminPage() {
 
                 {/* Video URL input */}
                 <div>
-                  <label className="block text-[0.7rem] text-[#9B8B7E] mb-1">Video File URL</label>
+                  <label className="block text-[0.75rem] text-text-muted mb-1">Video File URL</label>
                   <div className="flex gap-2">
                     <input
                       type="url"
@@ -1000,10 +974,10 @@ export default function VisualsAdminPage() {
                 {/* Optional Fallback / Poster Image */}
                 <div className="space-y-2 pt-2 border-t border-dashed border-[#E0D8CE]">
                   <div className="flex items-center justify-between">
-                    <label className="block text-[0.7rem] uppercase tracking-wider text-[#6B5B4E] font-semibold">
+                    <label className="block text-[0.75rem] uppercase tracking-wider text-[#6B5B4E] font-semibold">
                       Poster / Fallback Image
                     </label>
-                    <span className="text-[0.65rem] text-[#9B8B7E]">Mobile / Buffer Fallback</span>
+                    <span className="text-[0.75rem] text-text-muted">Mobile / Buffer Fallback</span>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2">
@@ -1011,14 +985,14 @@ export default function VisualsAdminPage() {
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
                       disabled={uploading}
-                      className="btn-outline text-xs py-1.5 flex items-center justify-center gap-1 cursor-pointer"
+                      className="btn-outline btn-sm px-3! whitespace-normal! flex items-center justify-center gap-1 cursor-pointer"
                     >
                       <Upload size={12} /> Poster from PC
                     </button>
                     <button
                       type="button"
                       onClick={() => setShowCatalogModal(true)}
-                      className="btn-outline text-xs py-1.5 flex items-center justify-center gap-1 cursor-pointer"
+                      className="btn-outline btn-sm px-3! whitespace-normal! flex items-center justify-center gap-1 cursor-pointer"
                     >
                       <ImageIcon size={12} /> Choose Model
                     </button>
@@ -1039,7 +1013,7 @@ export default function VisualsAdminPage() {
                   Replace Image
                 </label>
                 {activeTab === "hero" && (
-                  <p className="text-[0.7rem] text-[#9B8B7E] leading-relaxed bg-[#FAF8F5] border border-[#E0D8CE] px-3 py-2">
+                  <p className="text-[0.75rem] text-text-muted leading-relaxed bg-[#FAF8F5] border border-[#E0D8CE] px-3 py-2">
                     📐 <strong>Image quality tip:</strong> For best hero results, upload images at least <strong>1920px wide</strong>. Avoid WhatsApp-shared photos — they are compressed to ~1280px and will appear soft at full-screen size.
                   </p>
                 )}
@@ -1048,7 +1022,7 @@ export default function VisualsAdminPage() {
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
                     disabled={uploading}
-                    className="btn-outline text-xs py-2 flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="btn-outline btn-sm px-3! whitespace-normal! flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     {uploading ? (
                       <>
@@ -1063,7 +1037,7 @@ export default function VisualsAdminPage() {
                   <button
                     type="button"
                     onClick={() => setShowCatalogModal(true)}
-                    className="btn-outline text-xs py-2 flex items-center justify-center gap-1.5 cursor-pointer"
+                    className="btn-outline btn-sm px-3! whitespace-normal! flex items-center justify-center gap-1.5 cursor-pointer"
                   >
                     <ImageIcon size={13} /> Choose Model
                   </button>
@@ -1087,8 +1061,9 @@ export default function VisualsAdminPage() {
                   Hero Headline &amp; Ordering
                 </label>
                 <div>
-                  <label className="block text-[0.7rem] text-[#9B8B7E] mb-1">Headline</label>
+                  <label htmlFor="vis-headline" className="block text-[0.75rem] text-text-muted mb-1">Headline</label>
                   <input
+                    id="vis-headline"
                     type="text"
                     value={currentItem.title || ""}
                     onChange={(e) => updateActiveItem((item) => ({ ...item, title: e.target.value }))}
@@ -1097,8 +1072,9 @@ export default function VisualsAdminPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[0.7rem] text-[#9B8B7E] mb-1">Subtitle</label>
+                  <label htmlFor="vis-subtitle" className="block text-[0.75rem] text-text-muted mb-1">Subtitle</label>
                   <input
+                    id="vis-subtitle"
                     type="text"
                     value={currentItem.subtitle || ""}
                     onChange={(e) => updateActiveItem((item) => ({ ...item, subtitle: e.target.value }))}
@@ -1108,12 +1084,12 @@ export default function VisualsAdminPage() {
                 </div>
 
                 {/* Reorder Buttons */}
-                <div className="flex items-center gap-2 pt-1">
+                <div className="flex flex-wrap items-center gap-2 pt-1">
                   <button
                     type="button"
                     onClick={() => handleMoveSlide("up")}
                     disabled={activeSlideIdx === 0}
-                    className="btn-outline text-xs py-1.5 px-3 flex items-center gap-1 disabled:opacity-30 cursor-pointer"
+                    className="btn-outline btn-sm px-3 flex items-center gap-1 disabled:opacity-30 cursor-pointer"
                     title="Move slide earlier"
                   >
                     <MoveUp size={12} /> Move Earlier
@@ -1122,7 +1098,7 @@ export default function VisualsAdminPage() {
                     type="button"
                     onClick={() => handleMoveSlide("down")}
                     disabled={!content || activeSlideIdx === content.heroSlides.length - 1}
-                    className="btn-outline text-xs py-1.5 px-3 flex items-center gap-1 disabled:opacity-30 cursor-pointer"
+                    className="btn-outline btn-sm px-3 flex items-center gap-1 disabled:opacity-30 cursor-pointer"
                     title="Move slide later"
                   >
                     <MoveDown size={12} /> Move Later
@@ -1147,12 +1123,13 @@ export default function VisualsAdminPage() {
                 <label className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E]">
                   Frame Caption &amp; CTA
                 </label>
-                <p className="text-[0.7rem] text-[#9B8B7E] leading-relaxed">
+                <p className="text-[0.75rem] text-text-muted leading-relaxed">
                   Optional overlay text and CTA link shown on the lookbook frame. Leave empty to show image only.
                 </p>
                 <div>
-                  <label className="block text-[0.7rem] text-[#9B8B7E] mb-1">Title / Piece Name</label>
+                  <label htmlFor="vis-title-piece-name" className="block text-[0.75rem] text-text-muted mb-1">Title / Piece Name</label>
                   <input
+                    id="vis-title-piece-name"
                     type="text"
                     value={currentItem.title || ""}
                     onChange={(e) => updateActiveItem((item) => ({ ...item, title: e.target.value }))}
@@ -1161,8 +1138,9 @@ export default function VisualsAdminPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[0.7rem] text-[#9B8B7E] mb-1">Subtitle / Collection</label>
+                  <label htmlFor="vis-subtitle-collection" className="block text-[0.75rem] text-text-muted mb-1">Subtitle / Collection</label>
                   <input
+                    id="vis-subtitle-collection"
                     type="text"
                     value={currentItem.subtitle || ""}
                     onChange={(e) => updateActiveItem((item) => ({ ...item, subtitle: e.target.value }))}
@@ -1171,8 +1149,9 @@ export default function VisualsAdminPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[0.7rem] text-[#9B8B7E] mb-1">Tag / Badge Label</label>
+                  <label htmlFor="vis-tag-badge-label" className="block text-[0.75rem] text-text-muted mb-1">Tag / Badge Label</label>
                   <input
+                    id="vis-tag-badge-label"
                     type="text"
                     value={currentItem.tag || ""}
                     onChange={(e) => updateActiveItem((item) => ({ ...item, tag: e.target.value }))}
@@ -1181,8 +1160,9 @@ export default function VisualsAdminPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[0.7rem] text-[#9B8B7E] mb-1">CTA Button Text</label>
+                  <label htmlFor="vis-cta-button-text" className="block text-[0.75rem] text-text-muted mb-1">CTA Button Text</label>
                   <input
+                    id="vis-cta-button-text"
                     type="text"
                     value={currentItem.ctaText || ""}
                     onChange={(e) => updateActiveItem((item) => ({ ...item, ctaText: e.target.value }))}
@@ -1191,8 +1171,9 @@ export default function VisualsAdminPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[0.7rem] text-[#9B8B7E] mb-1">CTA Button Link</label>
+                  <label htmlFor="vis-cta-button-link" className="block text-[0.75rem] text-text-muted mb-1">CTA Button Link</label>
                   <input
+                    id="vis-cta-button-link"
                     type="text"
                     value={currentItem.ctaLink || ""}
                     onChange={(e) => updateActiveItem((item) => ({ ...item, ctaLink: e.target.value }))}
@@ -1206,7 +1187,7 @@ export default function VisualsAdminPage() {
                   <button
                     type="button"
                     onClick={handleAddGalleryFrame}
-                    className="btn-outline text-xs py-1.5 px-3 flex items-center gap-1 cursor-pointer"
+                    className="btn-outline btn-sm px-3 flex items-center gap-1 cursor-pointer"
                   >
                     <Plus size={12} /> Add New Frame
                   </button>
@@ -1244,16 +1225,18 @@ export default function VisualsAdminPage() {
 
       {/* Model Photoshoot Catalog Quick Picker Modal */}
       {showCatalogModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="bg-white max-w-2xl w-full p-6 rounded-xs shadow-xl space-y-4 max-h-[85vh] flex flex-col">
+        <div ref={catalogBox} role="dialog" aria-modal="true" aria-label="Choose from the photoshoot" className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <div className="bg-white max-w-2xl w-full p-6 rounded-xs shadow-xl space-y-4 max-h-[85dvh] flex flex-col">
             <div className="flex items-center justify-between border-b border-[#E0D8CE] pb-3">
-              <h3
+              <h2
                 className="text-lg font-semibold text-[#1C1814]"
                 style={{ fontFamily: "var(--font-display)" }}
               >
                 Choose from Photoshoot Catalog
-              </h3>
+              </h2>
               <button
+                type="button"
+                aria-label="Close"
                 onClick={() => setShowCatalogModal(false)}
                 className="text-[#6B5B4E] hover:text-[#1C1814] text-lg font-bold cursor-pointer"
               >
@@ -1286,7 +1269,7 @@ export default function VisualsAdminPage() {
                       decoding="async"
                       onError={(e) => handleMediaImageError(e, model.localUrl)}
                     />
-                    <span className="absolute bottom-1 right-1 bg-black/75 text-white text-[0.6rem] px-1 rounded-xs">
+                    <span className="absolute bottom-1 right-1 bg-black/75 text-white text-[0.75rem] px-1 rounded-xs">
                       #{model.number}
                     </span>
                   </button>
@@ -1297,7 +1280,7 @@ export default function VisualsAdminPage() {
               <button
                 type="button"
                 onClick={() => setShowCatalogModal(false)}
-                className="btn-outline text-xs px-4 py-2 cursor-pointer"
+                className="btn-outline btn-sm cursor-pointer"
               >
                 Cancel
               </button>

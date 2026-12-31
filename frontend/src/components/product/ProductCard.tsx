@@ -9,10 +9,10 @@ interface ProductCardProps {
 }
 
 const AVAILABILITY_STYLES: Record<string, string> = {
-  available: "bg-[#F7F2EA] text-[#8B6B38] border-[#E0D8CE]",
+  available: "bg-[#F7F2EA] text-gold-text border-[#E0D8CE]",
   reserved: "bg-amber-50 text-amber-700 border-amber-200",
   sold: "bg-red-50 text-red-700 border-red-200",
-  archived: "bg-gray-100 text-gray-500 border-gray-200",
+  archived: "bg-gray-100 text-gray-600 border-gray-200",
 };
 
 export default function ProductCard({ product }: ProductCardProps) {
@@ -49,7 +49,7 @@ export default function ProductCard({ product }: ProductCardProps) {
           {(availabilityLabel || product.featured) && (
             <div className="absolute top-2.5 left-2.5 right-2.5 flex items-start justify-between gap-1 pointer-events-none z-10">
               {availabilityLabel ? (
-                <span className={`badge text-[0.6rem] sm:text-[0.65rem] border ${AVAILABILITY_STYLES[availabilityLabel.toLowerCase()] ?? "bg-gray-100 text-gray-600 border-gray-200"}`}>
+                <span className={`badge text-[0.75rem] sm:text-[0.75rem] border ${AVAILABILITY_STYLES[availabilityLabel.toLowerCase()] ?? "bg-gray-100 text-gray-600 border-gray-200"}`}>
                   {availabilityLabel}
                 </span>
               ) : (
@@ -57,7 +57,7 @@ export default function ProductCard({ product }: ProductCardProps) {
               )}
 
               {product.featured && (
-                <span className="badge badge-gold text-[0.6rem] sm:text-[0.65rem]">
+                <span className="badge badge-gold text-[0.75rem] sm:text-[0.75rem]">
                   Featured
                 </span>
               )}
@@ -73,7 +73,7 @@ export default function ProductCard({ product }: ProductCardProps) {
         {/* Info */}
         <div className="p-3 sm:p-4 flex flex-col justify-between flex-grow">
           <div>
-            <p className="text-[0.6rem] sm:text-[0.65rem] tracking-[0.12em] uppercase text-[#C9A96E] mb-1 font-medium">
+            <p className="text-[0.75rem] sm:text-[0.75rem] tracking-[0.08em] uppercase text-gold-text mb-1 font-medium">
               {product.category}
             </p>
             <h3

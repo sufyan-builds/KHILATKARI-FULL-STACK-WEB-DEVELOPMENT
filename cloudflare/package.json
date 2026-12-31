@@ -1,0 +1,43 @@
+{
+  "name": "khilatkari-cloudflare",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@cloudflare/vitest-plugin": "^1.13.2",
+    "@cloudflare/workers-types": "^5.20261223.1",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2",
+    "vitest": "^4.1.12",
+    "wrangler": "^4.177.0"
+  },
+  "overrides": {
+    "ws": "8.23.4"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  },
+  "scripts": {
+    "build:frontend": "npm --prefix ../frontend run build",
+    "db:migrate": "wrangler d1 migrations apply DB --local",
+    "db:seed": "node scripts/build-seed.mjs && wrangler d1 execute DB --local --yes --file seed/seed.sql",
+    "db:admin": "node scripts/create-local-admin.mjs",
+    "setup": "npm run build:frontend && npm run db:migrate && npm run db:seed && npm run db:admin",
+    "dev": "wrangler dev --port 8787",
+    "prod:check": "npm run build:frontend && node scripts/preflight.mjs && wrangler deploy --env production --dry-run --outdir .wrangler/dry-run",
+    "prod:migrate": "wrangler d1 migrations apply DB --env production --remote",
+    "prod:seed": "wrangler d1 execute DB --env production --remote --file seed/seed.sql",
+    "prod:deploy": "npm run build:frontend && node scripts/preflight.mjs && wrangler deploy --env production",
+    "prod:verify": "node scripts/verify-site.mjs",
+    "prod:backup": "node scripts/backup.mjs",
+    "backup:media": "node scripts/backup-media.mjs",
+    "restore:media": "node scripts/restore-media.mjs",
+    "typecheck": "tsc",
+    "test": "vitest run && npm run test:backup",
+    "test:backup": "node --test test/backup.node.mjs",
+    "check:media": "node scripts/check-media.mjs",
+    "e2e": "playwright test --trace off",
+    "atlas:convert": "node scripts/import-atlas.mjs"
+  }
+}

@@ -1,57 +1,49 @@
 import axios from "axios";
 
-// Production Render backend domain
-const PROD_API_ORIGIN = "https://ms-fashion-closet.onrender.com";
-
-const computeBaseUrl = (): string => {
-  const envUrl = (import.meta.env.VITE_API_URL || "").trim().replace(/\/+$/, "");
-  if (envUrl) {
-    return envUrl.endsWith("/api") ? envUrl : `${envUrl}/api`;
-  }
-  // When running in production (Vercel deployment or built SPA), default to Render backend
-  if (
-    import.meta.env.PROD ||
-    (typeof window !== "undefined" &&
-      window.location.hostname !== "localhost" &&
-      window.location.hostname !== "127.0.0.1")
-  ) {
-    return `${PROD_API_ORIGIN}/api`;
-  }
-  // In local development, use Vite dev proxy (/api -> localhost:8000)
-  return "/api";
-};
-
-export const baseURL = computeBaseUrl();
+// The Cloudflare Worker serves the site and the API from one origin, so "/api" is right everywhere.
+// VITE_API_URL stays available as an explicit override; there is no hard-coded backend host any more.
+const envUrl = (import.meta.env.VITE_API_URL || "").trim().replace(/\/+$/, "");
+export const baseURL = envUrl ? (envUrl.endsWith("/api") ? envUrl : `${envUrl}/api`) : "/api";
 
 const api = axios.create({
   baseURL,
-  timeout: 60000, // 60s timeout accommodates Render cold-start spin-ups
-  headers: {
-    "Content-Type": "application/json",
-  },
+  timeout: 20000, // Workers have no cold-start sleep; uploads override this (see products.ts)
+  headers: { "Content-Type": "application/json" },
 });
 
-// Attach admin JWT token to every request if present
+// The session lives in an HttpOnly cookie that JavaScript cannot read. Only the CSRF token is held here,
+// in memory, and it is sent with every state-changing request.
+let csrfToken = "";
+export function setCsrfToken(token: string) {
+  csrfToken = token;
+}
+
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem("ms_admin_token");
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
+  if (csrfToken && !["get", "head"].includes((config.method || "get").toLowerCase())) {
+    config.headers["X-CSRF-Token"] = csrfToken;
   }
   return config;
 });
 
-// Handle 401 — redirect to login
+// Session expired while working in the admin area: go back to the login page.
 api.interceptors.response.use(
   (res) => res,
   (err) => {
-    if (err.response?.status === 401) {
-      localStorage.removeItem("ms_admin_token");
-      if (window.location.pathname.startsWith("/admin") && !window.location.pathname.includes("/login")) {
-        window.location.href = "/admin/login";
-      }
+    const path = window.location.pathname;
+    const isAuthCall = String(err.config?.url || "").includes("/admin/auth/");
+    if (err.response?.status === 401 && !isAuthCall && path.startsWith("/admin") && !path.includes("/login")) {
+      window.location.href = "/admin/login";
     }
     return Promise.reject(err);
   }
 );
+
+/** Message from the API for a 4xx answer (validation, rate limit) or a 503 (temporarily unavailable), or the fallback for anything else. */
+export function apiErrorMessage(err: unknown, fallback: string): string {
+  if (axios.isAxiosError(err) && err.response && (err.response.status < 500 || err.response.status === 503)) {
+    return err.response.data?.message || fallback;
+  }
+  return fallback;
+}
 
 export default api;

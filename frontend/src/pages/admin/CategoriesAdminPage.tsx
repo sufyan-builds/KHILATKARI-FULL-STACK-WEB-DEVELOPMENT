@@ -6,7 +6,6 @@ import {
   Edit2,
   Trash2,
   ExternalLink,
-  CheckCircle,
   Loader2,
   Layers,
   Home,
@@ -30,14 +29,19 @@ import {
 import { categoriesService } from "../../services/categories";
 import { productsService } from "../../services/products";
 import type { Category, ImageFramingConfig } from "../../types";
+import { notify } from "../../components/admin/feedback";
+import PageHead, { LoadError } from "../../components/admin/PageHead";
+import { useModal } from "../../components/admin/useModal";
+import { apiErrorMessage } from "../../services/api";
 import { getMediaUrl, handleMediaImageError } from "../../utils/media";
 import { MODEL_CATALOG } from "../../data/models";
 
 export default function CategoriesAdminPage() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
   const [search, setSearch] = useState("");
-  const [toast, setToast] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const setToast = (t: { type: "success" | "error"; text: string } | null) => t && (t.type === "success" ? notify.ok : notify.error)(t.text);
 
   // Modal states
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -53,6 +57,9 @@ export default function CategoriesAdminPage() {
   // Image upload in modal
   const [uploadingImage, setUploadingImage] = useState(false);
   const [showCatalogModal, setShowCatalogModal] = useState(false);
+  const editBox = useModal(isEditModalOpen, () => setIsEditModalOpen(false));
+  const catalogBox = useModal(showCatalogModal, () => setShowCatalogModal(false));
+  const deleteBox = useModal(!!deleteTarget, () => setDeleteTarget(null));
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Form state
@@ -69,6 +76,7 @@ export default function CategoriesAdminPage() {
 
   const fetchCategories = () => {
     setLoading(true);
+    setFailed(false);
     categoriesService
       .adminGetAll()
       .then((res) => {
@@ -76,20 +84,13 @@ export default function CategoriesAdminPage() {
           setCategories(res.data);
         }
       })
-      .catch(() => setToast({ type: "error", text: "Failed to load categories." }))
+      .catch(() => setFailed(true))
       .finally(() => setLoading(false));
   };
 
   useEffect(() => {
     fetchCategories();
   }, []);
-
-  // Auto-dismiss toast
-  useEffect(() => {
-    if (!toast) return;
-    const t = setTimeout(() => setToast(null), 3500);
-    return () => clearTimeout(t);
-  }, [toast]);
 
   // Open Create modal
   const handleOpenCreate = () => {
@@ -165,8 +166,8 @@ export default function CategoriesAdminPage() {
         setFormCoverImage(urls[0]);
         setToast({ type: "success", text: "Cover image uploaded successfully!" });
       }
-    } catch {
-      setToast({ type: "error", text: "Failed to upload image." });
+    } catch (err) {
+      setToast({ type: "error", text: apiErrorMessage(err, "Failed to upload image.") });
     } finally {
       setUploadingImage(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
@@ -185,8 +186,8 @@ export default function CategoriesAdminPage() {
     const payload: Partial<Category> = {
       name: formName.trim(),
       slug: formSlug.trim() || undefined,
-      description: formDesc.trim() || undefined,
-      homepageDescription: formHomepageDesc.trim() || undefined,
+      description: formDesc.trim(),
+      homepageDescription: formHomepageDesc.trim(),
       coverImage: formCoverImage.trim(),
       imagePosition: formFraming,
       isActive: formIsActive,
@@ -262,16 +263,21 @@ export default function CategoriesAdminPage() {
     }
   };
 
-  // Quick reorder
+  // Quick reorder: trade places with the neighbour, and renumber only what changes
   const handleMoveOrder = async (cat: Category, direction: "up" | "down") => {
-    const currentOrder = cat.displayOrder || 1;
-    const newOrder = direction === "up" ? Math.max(1, currentOrder - 1) : currentOrder + 1;
+    const order = [...categories];
+    const from = order.findIndex((c) => c.id === cat.id);
+    const to = direction === "up" ? from - 1 : from + 1;
+    if (from < 0 || to < 0 || to >= order.length) return;
+    [order[from], order[to]] = [order[to], order[from]];
     try {
-      await categoriesService.adminUpdate(cat.id, { displayOrder: newOrder });
-      fetchCategories();
+      for (const [i, c] of order.entries()) {
+        if (c.displayOrder !== i + 1) await categoriesService.adminUpdate(c.id, { displayOrder: i + 1 });
+      }
     } catch {
       setToast({ type: "error", text: "Failed to adjust order." });
     }
+    fetchCategories();
   };
 
   // Safe Deletion handling
@@ -353,78 +359,27 @@ export default function CategoriesAdminPage() {
   const homepageCount = categories.filter((c) => c.featuredOnHomepage && c.isActive).length;
 
   return (
-    <div className="space-y-8 pb-16">
-      {/* Toast Notification */}
-      {toast && (
-        <div
-          className={`fixed top-5 right-5 z-50 px-5 py-3 shadow-md flex items-center gap-3 text-sm transition-all border ${
-            toast.type === "success"
-              ? "bg-[#1C1814] text-white border-[#C9A96E]"
-              : "bg-[#7F2323] text-white border-red-400"
-          }`}
-        >
-          {toast.type === "success" ? (
-            <CheckCircle size={16} className="text-[#C9A96E]" />
-          ) : (
-            <AlertTriangle size={16} className="text-white" />
-          )}
-          <span>{toast.text}</span>
-        </div>
-      )}
-
-      {/* Page Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-[#E0D8CE] pb-6">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <Layers size={22} className="text-[#C9A96E]" />
-            <h1
-              className="text-2xl font-medium text-[#1C1814]"
-              style={{ fontFamily: "var(--font-display)" }}
-            >
-              Categories & Collections
-            </h1>
-          </div>
-          <p className="text-sm text-[#6B5B4E]">
-            Single source of truth for product taxonomy, lookbook filters, and Homepage specialty cards.
-          </p>
-        </div>
-        <button
-          onClick={handleOpenCreate}
-          className="btn-primary flex items-center justify-center gap-2"
-        >
-          <Plus size={16} /> Add New Category
+    <div className="space-y-4 pb-16 max-w-7xl mx-auto">
+      <PageHead
+        title="Categories"
+        note={`${loading ? "–" : totalCategories} categories, ${loading ? "–" : activeCount} visible on the website, ${loading ? "–" : homepageCount} shown on the homepage. Products, website filters and homepage cards all use this list.`}
+      >
+        <button type="button" onClick={handleOpenCreate} className="btn-primary btn-sm">
+          <Plus size={16} aria-hidden /> Add a category
         </button>
-      </div>
-
-      {/* Stat Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white border border-[#E0D8CE] p-4 shadow-xs">
-          <p className="text-xs uppercase tracking-wider text-[#9B8B7E] font-medium">Total Categories</p>
-          <p className="text-2xl font-semibold text-[#1C1814] mt-1">{totalCategories}</p>
-          <p className="text-[0.7rem] text-[#6B5B4E] mt-0.5">Managed in boutique system</p>
-        </div>
-        <div className="bg-white border border-[#E0D8CE] p-4 shadow-xs">
-          <p className="text-xs uppercase tracking-wider text-[#9B8B7E] font-medium">Active on Storefront</p>
-          <p className="text-2xl font-semibold text-[#1C1814] mt-1">{activeCount}</p>
-          <p className="text-[0.7rem] text-[#6B5B4E] mt-0.5">Visible in collections lookbook filters</p>
-        </div>
-        <div className="bg-white border border-[#E0D8CE] p-4 shadow-xs">
-          <p className="text-xs uppercase tracking-wider text-[#9B8B7E] font-medium">Featured on Homepage</p>
-          <p className="text-2xl font-semibold text-[#C9A96E] mt-1">{homepageCount}</p>
-          <p className="text-[0.7rem] text-[#6B5B4E] mt-0.5">Under "Our Specialities / Explore the Collection"</p>
-        </div>
-      </div>
+      </PageHead>
 
       {/* Search Bar */}
-      <div className="bg-white border border-[#E0D8CE] p-4">
+      <div>
         <div className="relative">
-          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#9B8B7E]" />
+          <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-text-muted" />
           <input
-            type="text"
+            type="search"
+            aria-label="Search categories"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Search categories by name, slug, or description…"
-            className="form-input pl-10 text-sm w-full"
+            className="form-input pl-11 w-full"
           />
         </div>
       </div>
@@ -432,33 +387,35 @@ export default function CategoriesAdminPage() {
       {/* Categories Table */}
       <div className="bg-white border border-[#E0D8CE] shadow-xs overflow-hidden">
         {loading ? (
-          <div className="py-20 flex flex-col items-center justify-center gap-3 text-[#9B8B7E]">
+          <div className="py-20 flex flex-col items-center justify-center gap-3 text-text-muted">
             <Loader2 size={28} className="animate-spin text-[#C9A96E]" />
             <p className="text-sm font-medium">Loading luxury categories…</p>
           </div>
+        ) : failed ? (
+          <LoadError what="Categories" retry={fetchCategories} />
         ) : filtered.length === 0 ? (
-          <div className="py-16 text-center text-[#9B8B7E]">
+          <div className="py-16 text-center text-text-muted">
             <p className="text-sm">No categories found matching your search.</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-xs sm:text-sm">
+            <table className="stack-table w-full text-left border-collapse text-xs sm:text-sm">
               <thead>
-                <tr className="bg-[#F2EDE6] text-[#6B5B4E] uppercase text-[0.7rem] tracking-wider border-b border-[#E0D8CE]">
-                  <th className="py-3.5 px-4 font-semibold">Visual</th>
-                  <th className="py-3.5 px-4 font-semibold">Category Name & Slug</th>
-                  <th className="py-3.5 px-4 font-semibold">Assigned Products</th>
-                  <th className="py-3.5 px-4 font-semibold">Homepage Card</th>
-                  <th className="py-3.5 px-4 font-semibold">Lookbook Order</th>
-                  <th className="py-3.5 px-4 font-semibold">Status</th>
-                  <th className="py-3.5 px-4 font-semibold text-right">Actions</th>
+                <tr className="bg-[#F2EDE6] text-[#6B5B4E] uppercase text-[0.75rem] tracking-wider border-b border-[#E0D8CE]">
+                  <th className="py-2.5 px-3 font-semibold">Visual</th>
+                  <th className="py-2.5 px-3 font-semibold">Category Name & Slug</th>
+                  <th className="py-2.5 px-3 font-semibold">Assigned Products</th>
+                  <th className="py-2.5 px-3 font-semibold">Homepage Card</th>
+                  <th className="py-2.5 px-3 font-semibold">Lookbook Order</th>
+                  <th className="py-2.5 px-3 font-semibold">Status</th>
+                  <th className="py-2.5 px-3 font-semibold text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#E0D8CE]">
                 {filtered.map((cat) => (
                   <tr key={cat.id} className="hover:bg-[#FAF8F5] transition-colors">
                     {/* Visual Cover Thumbnail */}
-                    <td className="py-3.5 px-4 w-20">
+                    <td className="py-2.5 px-3 w-20">
                       <div className="relative w-14 h-18 bg-[#F2EDE6] border border-[#E0D8CE] overflow-hidden">
                         {cat.coverImage?.trim() ? (
                           <img
@@ -476,7 +433,7 @@ export default function CategoriesAdminPage() {
                           />
                         ) : (
                           <div
-                            className="w-full h-full flex items-center justify-center text-[#9B8B7E]"
+                            className="w-full h-full flex items-center justify-center text-text-muted"
                             title="No cover image configured"
                           >
                             <ImageIcon size={16} />
@@ -486,42 +443,45 @@ export default function CategoriesAdminPage() {
                     </td>
 
                     {/* Name & Slug */}
-                    <td className="py-3.5 px-4">
+                    <td className="py-2.5 px-3">
                       <div className="font-medium text-[#1C1814] text-sm flex items-center gap-1.5">
                         {cat.name}
                       </div>
-                      <div className="text-[0.72rem] text-[#9B8B7E] font-mono mt-0.5">
+                      <div className="text-[0.75rem] text-text-muted font-mono mt-0.5">
                         slug: /{cat.slug}
                       </div>
                       {cat.description && (
-                        <p className="text-[0.7rem] text-[#6B5B4E] line-clamp-1 max-w-xs mt-1">
+                        <p className="text-[0.75rem] text-[#6B5B4E] line-clamp-1 max-w-xs mt-1">
                           {cat.description}
                         </p>
                       )}
                     </td>
 
                     {/* Assigned Products */}
-                    <td className="py-3.5 px-4 whitespace-nowrap">
+                    <td data-label="Products" className="py-2.5 px-3 whitespace-nowrap">
                       <Link
                         to={`/admin/products`}
                         className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#FAF8F5] border border-[#E0D8CE] text-xs text-[#1C1814] hover:border-[#C9A96E] hover:text-[#C9A96E] transition-colors rounded-xs"
                       >
                         <Shirt size={13} className="text-[#C9A96E]" />
                         <span className="font-semibold">{cat.productCount ?? 0}</span>
-                        <span className="text-[0.7rem] text-[#6B5B4E]">pieces</span>
+                        <span className="text-[0.75rem] text-[#6B5B4E]">pieces</span>
                       </Link>
                     </td>
 
                     {/* Homepage Card Toggle */}
-                    <td className="py-3.5 px-4 whitespace-nowrap">
+                    <td data-label="Homepage card" className="py-2.5 px-3 whitespace-nowrap">
                       <button
+                        type="button"
                         onClick={() => handleToggleHomepage(cat)}
                         className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs border rounded-xs transition-colors cursor-pointer ${
                           cat.featuredOnHomepage
                             ? "bg-[#1C1814] text-[#FAF8F5] border-[#1C1814] hover:bg-[#3A3028]"
-                            : "bg-white text-[#9B8B7E] border-[#E0D8CE] hover:border-[#1C1814] hover:text-[#1C1814]"
+                            : "bg-white text-text-muted border-[#E0D8CE] hover:border-[#1C1814] hover:text-[#1C1814]"
                         }`}
-                        title="Toggle appearance under 'Our Specialities / Explore the Collection'"
+                        aria-pressed={cat.featuredOnHomepage}
+                        aria-label={`${cat.name} on the homepage: ${cat.featuredOnHomepage ? `Shown (Pos #${cat.homepageOrder || 1})` : "Catalog Only"}`}
+                        title="Show or hide in the homepage collection cards"
                       >
                         <Home size={12} className={cat.featuredOnHomepage ? "text-[#C9A96E]" : ""} />
                         {cat.featuredOnHomepage ? `Shown (Pos #${cat.homepageOrder || 1})` : "Catalog Only"}
@@ -529,23 +489,27 @@ export default function CategoriesAdminPage() {
                     </td>
 
                     {/* Lookbook Order & Up/Down */}
-                    <td className="py-3.5 px-4 whitespace-nowrap">
+                    <td data-label="Order" className="py-2.5 px-3 whitespace-nowrap">
                       <div className="flex items-center gap-1.5">
                         <span className="font-mono text-xs text-[#6B5B4E] w-6 text-center">
                           #{cat.displayOrder || 1}
                         </span>
                         <div className="flex flex-col">
                           <button
+                            type="button"
                             onClick={() => handleMoveOrder(cat, "up")}
-                            className="p-0.5 text-[#9B8B7E] hover:text-[#1C1814] transition-colors"
-                            title="Move Up"
+                            className="p-1.5 text-text-muted hover:text-[#1C1814] transition-colors cursor-pointer"
+                            aria-label={`Move ${cat.name} up`}
+                            title="Move up"
                           >
                             <MoveUp size={12} />
                           </button>
                           <button
+                            type="button"
                             onClick={() => handleMoveOrder(cat, "down")}
-                            className="p-0.5 text-[#9B8B7E] hover:text-[#1C1814] transition-colors"
-                            title="Move Down"
+                            className="p-1.5 text-text-muted hover:text-[#1C1814] transition-colors cursor-pointer"
+                            aria-label={`Move ${cat.name} down`}
+                            title="Move down"
                           >
                             <MoveDown size={12} />
                           </button>
@@ -554,15 +518,18 @@ export default function CategoriesAdminPage() {
                     </td>
 
                     {/* Active / Hidden Status */}
-                    <td className="py-3.5 px-4 whitespace-nowrap">
+                    <td data-label="Website" className="py-2.5 px-3 whitespace-nowrap">
                       <button
+                        type="button"
                         onClick={() => handleToggleActive(cat)}
                         className={`inline-flex items-center gap-1 px-2.5 py-1 text-xs border rounded-xs cursor-pointer transition-colors ${
                           cat.isActive
                             ? "bg-emerald-50 text-emerald-700 border-emerald-200 hover:bg-emerald-100"
                             : "bg-amber-50 text-amber-700 border-amber-200 hover:bg-amber-100"
                         }`}
-                        title="Click to toggle Active / Hidden"
+                        aria-pressed={cat.isActive}
+                        aria-label={`${cat.name} on the website: ${cat.isActive ? "Active" : "Hidden"}`}
+                        title="Show or hide on the website"
                       >
                         {cat.isActive ? <Eye size={12} /> : <EyeOff size={12} />}
                         {cat.isActive ? "Active" : "Hidden"}
@@ -570,28 +537,33 @@ export default function CategoriesAdminPage() {
                     </td>
 
                     {/* Actions */}
-                    <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                    <td className="py-2.5 px-3 text-right whitespace-nowrap">
                       <div className="flex items-center justify-end gap-2">
                         <Link
                           to={`/collections?category=${encodeURIComponent(cat.slug || cat.name)}`}
                           target="_blank"
                           rel="noreferrer"
-                          className="p-1.5 text-[#9B8B7E] hover:text-[#1C1814] transition-colors"
-                          title="View on Storefront"
+                          className="icon-btn"
+                          aria-label={`View ${cat.name} on the website`}
+                          title="View on website"
                         >
                           <ExternalLink size={15} />
                         </Link>
                         <button
+                          type="button"
                           onClick={() => handleOpenEdit(cat)}
-                          className="p-1.5 text-[#9B8B7E] hover:text-[#1C1814] transition-colors"
-                          title="Edit Category Details & Visuals"
+                          className="icon-btn"
+                          aria-label={`Edit ${cat.name}`}
+                          title="Edit"
                         >
                           <Edit2 size={15} />
                         </button>
                         <button
+                          type="button"
                           onClick={() => handleOpenDelete(cat)}
-                          className="p-1.5 text-[#9B8B7E] hover:text-[#B85C5C] transition-colors"
-                          title="Delete / Archive Category"
+                          className="icon-btn"
+                          aria-label={`Delete ${cat.name}`}
+                          title="Delete or hide"
                         >
                           <Trash2 size={15} />
                         </button>
@@ -609,7 +581,7 @@ export default function CategoriesAdminPage() {
           CREATE / EDIT CATEGORY MODAL
       ───────────────────────────────────────────────────────────── */}
       {isEditModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 overflow-y-auto">
+        <div ref={editBox} role="dialog" aria-modal="true" aria-label={editingCategory ? `Edit ${editingCategory.name}` : "New category"} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 overflow-y-auto">
           <div className="bg-white border border-[#E0D8CE] shadow-2xl max-w-2xl w-full my-8 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
             {/* Modal Header */}
             <div className="flex items-center justify-between px-6 py-4 border-b border-[#E0D8CE] bg-[#FAF8F5]">
@@ -623,45 +595,50 @@ export default function CategoriesAdminPage() {
                 </h2>
               </div>
               <button
+                type="button"
                 onClick={() => setIsEditModalOpen(false)}
-                className="text-[#9B8B7E] hover:text-[#1C1814] transition-colors"
+                className="icon-btn"
+                aria-label="Close"
               >
                 <X size={18} />
               </button>
             </div>
 
             {/* Modal Form */}
-            <form onSubmit={handleSaveCategory} className="p-6 space-y-6 max-h-[80vh] overflow-y-auto">
+            <form onSubmit={handleSaveCategory} className="p-6 space-y-6 max-h-[80dvh] overflow-y-auto">
               {/* Category Name & Slug */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E] mb-1.5">
+                  <label htmlFor="cat-category-name" className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E] mb-1.5">
                     Category Name *
                   </label>
                   <input
+                    id="cat-category-name"
                     type="text"
                     required
+                    data-first-focus
                     value={formName}
                     onChange={(e) => handleNameChange(e.target.value)}
                     placeholder="e.g. Velvet & Zardozi"
                     className="form-input text-sm w-full"
                   />
-                  <p className="text-[0.65rem] text-[#9B8B7E] mt-1">
+                  <p className="text-[0.75rem] text-text-muted mt-1">
                     Primary business name displayed in catalog and appointment forms.
                   </p>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E] mb-1.5">
+                  <label htmlFor="cat-url-slug" className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E] mb-1.5">
                     URL Slug
                   </label>
                   <input
+                    id="cat-url-slug"
                     type="text"
                     value={formSlug}
                     onChange={(e) => setFormSlug(e.target.value)}
                     placeholder="e.g. velvet-zardozi"
                     className="form-input text-sm w-full font-mono text-xs"
                   />
-                  <p className="text-[0.65rem] text-[#9B8B7E] mt-1">
+                  <p className="text-[0.75rem] text-text-muted mt-1">
                     Direct lookbook link: <span className="font-mono">/collections?category={formSlug || "..."}</span>
                   </p>
                 </div>
@@ -670,9 +647,9 @@ export default function CategoriesAdminPage() {
               {/* Status & Display Orders */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-[#FAF8F5] border border-[#E0D8CE] p-4">
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E] mb-1.5">
+                  <p className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E] mb-1.5">
                     Storefront Status
-                  </label>
+                  </p>
                   <div className="flex items-center gap-3 mt-2">
                     <label className="inline-flex items-center text-xs text-[#1C1814] cursor-pointer">
                       <input
@@ -698,31 +675,33 @@ export default function CategoriesAdminPage() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E] mb-1.5">
+                  <label htmlFor="cat-lookbook-filter-order" className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E] mb-1.5">
                     Lookbook Filter Order
                   </label>
                   <input
+                    id="cat-lookbook-filter-order"
                     type="number"
                     min="1"
                     value={formDisplayOrder}
                     onChange={(e) => setFormDisplayOrder(parseInt(e.target.value) || 1)}
                     className="form-input text-sm w-full"
                   />
-                  <p className="text-[0.65rem] text-[#9B8B7E] mt-1">Position in filter bar</p>
+                  <p className="text-[0.75rem] text-text-muted mt-1">Position in filter bar</p>
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E] mb-1.5">
+                  <label htmlFor="cat-homepage-order" className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E] mb-1.5">
                     Homepage Order
                   </label>
                   <input
+                    id="cat-homepage-order"
                     type="number"
                     min="1"
                     value={formHomepageOrder}
                     onChange={(e) => setFormHomepageOrder(parseInt(e.target.value) || 1)}
                     className="form-input text-sm w-full"
                   />
-                  <p className="text-[0.65rem] text-[#9B8B7E] mt-1">Order on Explore cards</p>
+                  <p className="text-[0.75rem] text-text-muted mt-1">Order on Explore cards</p>
                 </div>
               </div>
 
@@ -734,34 +713,36 @@ export default function CategoriesAdminPage() {
                       <Home size={14} className="text-[#C9A96E]" />
                       Show on Homepage → "Our Specialities / Explore the Collection"
                     </p>
-                    <p className="text-[0.7rem] text-[#6B5B4E] mt-0.5">
+                    <p className="text-[0.75rem] text-[#6B5B4E] mt-0.5">
                       When enabled, this category is featured with a visual cover card on the boutique homepage.
                     </p>
                   </div>
                   <label className="relative inline-flex items-center cursor-pointer">
                     <input
                       type="checkbox"
+                      aria-label="Show on homepage"
                       checked={formFeaturedOnHomepage}
                       onChange={(e) => setFormFeaturedOnHomepage(e.target.checked)}
                       className="sr-only peer"
                     />
-                    <div className="w-11 h-6 bg-[#E0D8CE] peer-focus:outline-hidden rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#1C1814]" />
+                    <div className="w-11 h-6 bg-[#E0D8CE] peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-gold-text rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#1C1814]" />
                   </label>
                 </div>
 
                 {formFeaturedOnHomepage && (
                   <div className="pt-2 border-t border-[#E0D8CE] space-y-2 animate-in fade-in duration-150">
-                    <label className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E]">
+                    <label htmlFor="cat-homepage-card-short-description" className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E]">
                       Homepage Card Short Description
                     </label>
                     <input
+                      id="cat-homepage-card-short-description"
                       type="text"
                       value={formHomepageDesc}
                       onChange={(e) => setFormHomepageDesc(e.target.value)}
                       placeholder="e.g. Delicate thread embroidery on pure chiffon"
                       className="form-input text-sm w-full"
                     />
-                    <p className="text-[0.65rem] text-[#9B8B7E]">
+                    <p className="text-[0.75rem] text-text-muted">
                       Short luxury blurb shown beneath the category title on the homepage card.
                     </p>
                   </div>
@@ -770,10 +751,11 @@ export default function CategoriesAdminPage() {
 
               {/* Catalog Description */}
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E] mb-1.5">
+                <label htmlFor="cat-full-catalog-description" className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E] mb-1.5">
                   Full Catalog Description
                 </label>
                 <textarea
+                  id="cat-full-catalog-description"
                   rows={2}
                   value={formDesc}
                   onChange={(e) => setFormDesc(e.target.value)}
@@ -837,7 +819,7 @@ export default function CategoriesAdminPage() {
                     ) : (
                       <div className="w-full h-full flex flex-col items-center justify-center bg-gradient-to-br from-[#2D2319] to-[#1C1814] text-[#C9A96E] p-4 text-center">
                         <ImageIcon size={24} className="mb-2 opacity-80" />
-                        <span className="text-[0.7rem] text-[#D4C8BC]">
+                        <span className="text-[0.75rem] text-[#D4C8BC]">
                           No cover image selected
                         </span>
                       </div>
@@ -847,7 +829,7 @@ export default function CategoriesAdminPage() {
                       <p className="text-xs font-semibold" style={{ fontFamily: "var(--font-display)" }}>
                         {formName || "Category Title"}
                       </p>
-                      <p className="text-[0.65rem] text-[#D4C8BC] line-clamp-1">
+                      <p className="text-[0.75rem] text-[#D4C8BC] line-clamp-1">
                         {formHomepageDesc || formDesc || "Card subtitle preview"}
                       </p>
                     </div>
@@ -855,10 +837,10 @@ export default function CategoriesAdminPage() {
 
                   {/* Framing Controls */}
                   <div className="space-y-3 bg-white border border-[#E0D8CE] p-3 text-xs">
-                    <p className="text-[0.7rem] uppercase tracking-wider font-semibold text-[#6B5B4E]">
+                    <p className="text-[0.75rem] uppercase tracking-wider font-semibold text-[#6B5B4E]">
                       Visual Framing & Zoom
                     </p>
-                    <p className="text-[0.65rem] text-[#9B8B7E]">
+                    <p className="text-[0.75rem] text-text-muted">
                       Fine-tune the crop so model face or embroidery is framed perfectly.
                     </p>
 
@@ -887,7 +869,7 @@ export default function CategoriesAdminPage() {
 
                     {/* Pan Buttons */}
                     <div className="pt-2">
-                      <span className="text-[0.68rem] text-[#6B5B4E] block mb-1.5">
+                      <span className="text-[0.75rem] text-[#6B5B4E] block mb-1.5">
                         Position Focus (X: {formFraming.posX}%, Y: {formFraming.posY}%)
                       </span>
                       <div className="flex flex-col items-center gap-1">
@@ -911,7 +893,7 @@ export default function CategoriesAdminPage() {
                           <button
                             type="button"
                             onClick={handleResetFraming}
-                            className="p-1 border border-[#E0D8CE] hover:bg-[#FAF8F5] text-[#9B8B7E]"
+                            className="p-1 border border-[#E0D8CE] hover:bg-[#FAF8F5] text-text-muted"
                             title="Reset Position"
                           >
                             <RotateCcw size={12} />
@@ -944,7 +926,7 @@ export default function CategoriesAdminPage() {
                 <button
                   type="button"
                   onClick={() => setIsEditModalOpen(false)}
-                  className="btn-outline text-xs"
+                  className="btn-outline btn-sm"
                 >
                   Cancel
                 </button>
@@ -966,15 +948,17 @@ export default function CategoriesAdminPage() {
           CATALOG IMAGE SELECTION MODAL
       ───────────────────────────────────────────────────────────── */}
       {showCatalogModal && (
-        <div className="fixed inset-0 z-60 flex items-center justify-center p-4 bg-black/70">
+        <div ref={catalogBox} role="dialog" aria-modal="true" aria-label="Choose a cover image" className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/70">
           <div className="bg-white border border-[#E0D8CE] shadow-2xl max-w-xl w-full p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-[#E0D8CE] pb-3">
-              <h3 className="text-sm font-semibold uppercase tracking-wider text-[#1C1814]">
+              <h2 className="text-sm font-semibold uppercase tracking-wider text-[#1C1814]">
                 Select Cover Image from Boutique Catalog
-              </h3>
+              </h2>
               <button
+                type="button"
                 onClick={() => setShowCatalogModal(false)}
-                className="text-[#9B8B7E] hover:text-[#1C1814]"
+                className="icon-btn"
+                aria-label="Close"
               >
                 <X size={16} />
               </button>
@@ -1010,7 +994,7 @@ export default function CategoriesAdminPage() {
                       decoding="async"
                       onError={(e) => handleMediaImageError(e, model.localUrl)}
                     />
-                    <span className="absolute bottom-1 right-1 bg-black/75 text-white text-[0.6rem] px-1 rounded-xs">
+                    <span className="absolute bottom-1 right-1 bg-black/75 text-white text-[0.75rem] px-1 rounded-xs">
                       #{model.number}
                     </span>
                   </button>
@@ -1021,7 +1005,7 @@ export default function CategoriesAdminPage() {
               <button
                 type="button"
                 onClick={() => setShowCatalogModal(false)}
-                className="btn-outline text-xs"
+                className="btn-outline btn-sm"
               >
                 Close
               </button>
@@ -1034,21 +1018,21 @@ export default function CategoriesAdminPage() {
           DELETE SAFETY & REASSIGNMENT MODAL
       ───────────────────────────────────────────────────────────── */}
       {deleteTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
+        <div ref={deleteBox} role="dialog" aria-modal="true" aria-label={`Delete ${deleteTarget.name}`} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60">
           <div className="bg-white border border-[#E0D8CE] shadow-2xl max-w-lg w-full p-6 space-y-5 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-start gap-3">
               <div className="p-2 bg-red-50 text-red-700 border border-red-200 shrink-0">
                 <AlertTriangle size={20} />
               </div>
               <div>
-                <h3
+                <h2
                   className="text-base font-semibold text-[#1C1814]"
                   style={{ fontFamily: "var(--font-display)" }}
                 >
                   Delete Category: {deleteTarget.name}
-                </h3>
+                </h2>
                 <p className="text-xs text-[#6B5B4E] mt-1">
-                  Enforcing strict data safety to protect catalog products from becoming orphaned.
+                  Products always need a category, so they are moved or kept first.
                 </p>
               </div>
             </div>
@@ -1072,14 +1056,15 @@ export default function CategoriesAdminPage() {
                   <p className="text-xs font-semibold text-[#1C1814] uppercase tracking-wider">
                     Option 1: Reassign Products & Delete
                   </p>
-                  <p className="text-[0.72rem] text-[#6B5B4E]">
+                  <p className="text-[0.75rem] text-[#6B5B4E]">
                     Move all {deleteTarget.productCount} products from '{deleteTarget.name}' into another category:
                   </p>
                   <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                     <select
+                      aria-label="Move products to"
                       value={reassignTargetName}
                       onChange={(e) => setReassignTargetName(e.target.value)}
-                      className="form-input text-xs flex-1"
+                      className="form-input form-select text-xs flex-1"
                     >
                       <option value="">Select target category…</option>
                       {categories
@@ -1094,7 +1079,7 @@ export default function CategoriesAdminPage() {
                       type="button"
                       disabled={!reassignTargetName || isReassigning}
                       onClick={handleReassignAndProceed}
-                      className="btn-outline text-xs whitespace-nowrap flex items-center justify-center gap-1.5"
+                      className="btn-outline btn-sm whitespace-nowrap flex items-center justify-center gap-1.5"
                     >
                       {isReassigning && <Loader2 size={12} className="animate-spin" />}
                       Reassign All Products
@@ -1108,14 +1093,14 @@ export default function CategoriesAdminPage() {
                     <p className="text-xs font-semibold text-[#1C1814] uppercase tracking-wider">
                       Option 2: Archive / Hide
                     </p>
-                    <p className="text-[0.72rem] text-[#6B5B4E] mt-0.5">
+                    <p className="text-[0.75rem] text-[#6B5B4E] mt-0.5">
                       Hides category from storefront while safely preserving product associations.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={handleArchiveInstead}
-                    className="btn-outline text-xs whitespace-nowrap ml-4"
+                    className="btn-outline btn-sm whitespace-nowrap ml-4"
                   >
                     Archive Category
                   </button>
@@ -1125,7 +1110,7 @@ export default function CategoriesAdminPage() {
                   <button
                     type="button"
                     onClick={() => setDeleteTarget(null)}
-                    className="btn-outline text-xs"
+                    className="btn-outline btn-sm"
                   >
                     Close
                   </button>
@@ -1142,7 +1127,7 @@ export default function CategoriesAdminPage() {
                   <button
                     type="button"
                     onClick={() => setDeleteTarget(null)}
-                    className="btn-outline text-xs"
+                    className="btn-outline btn-sm"
                   >
                     Cancel
                   </button>

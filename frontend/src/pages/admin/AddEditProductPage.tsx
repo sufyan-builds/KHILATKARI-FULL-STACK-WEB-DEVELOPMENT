@@ -5,6 +5,10 @@ import { CATEGORIES } from "../../data/constants";
 import { productsService } from "../../services/products";
 import { categoriesService } from "../../services/categories";
 import type { Product, PriceDisplayMode, ProductAvailability } from "../../types";
+import PageHead from "../../components/admin/PageHead";
+import { useModal } from "../../components/admin/useModal";
+import { notify } from "../../components/admin/feedback";
+import { apiErrorMessage } from "../../services/api";
 import { getMediaUrl, handleMediaImageError } from "../../utils/media";
 import { MODEL_CATALOG } from "../../data/models";
 
@@ -17,6 +21,7 @@ export default function AddEditProductPage() {
   const [fetching, setFetching] = useState(isEdit);
   const [error, setError] = useState("");
   const [showCatalogModal, setShowCatalogModal] = useState(false);
+  const catalogBox = useModal(showCatalogModal, () => setShowCatalogModal(false));
   const [availableCategories, setAvailableCategories] = useState<string[]>(
     CATEGORIES.filter((c) => c !== "All")
   );
@@ -42,13 +47,13 @@ export default function AddEditProductPage() {
   // Load categories dynamically from CMS
   useEffect(() => {
     categoriesService
-      .getAll()
+      .adminGetAll() // the public list may be a few minutes old; this one always includes a category just added
       .then((res) => {
         if (res.success && res.data && res.data.length > 0) {
           const names = res.data.map((c) => c.name);
           setAvailableCategories(names);
-          if (!isEdit && names.length > 0) {
-            setForm((prev) => ({ ...prev, category: names[0] }));
+          if (!isEdit) {
+            setForm((prev) => ({ ...prev, category: (res.data?.find((c) => c.isActive) ?? res.data![0]).name }));
           }
         }
       })
@@ -170,7 +175,7 @@ export default function AddEditProductPage() {
         });
       }
     } catch (err: any) {
-      setUploadError("Failed to replace image with uploaded file.");
+      setUploadError(apiErrorMessage(err, "Failed to replace image with uploaded file."));
     } finally {
       setUploading(false);
       setReplaceIndex(null);
@@ -349,9 +354,9 @@ export default function AddEditProductPage() {
       description: form.description.trim(),
       priceDisplayMode: form.priceDisplayMode,
       price: form.priceDisplayMode === "fixed_price" && form.price ? Number(form.price) : undefined,
-      fabric: form.fabric.trim() || undefined,
-      craftsmanship: form.craftsmanship.trim() || undefined,
-      color: form.color.trim() || undefined,
+      fabric: form.fabric.trim(),
+      craftsmanship: form.craftsmanship.trim(),
+      color: form.color.trim(),
       sizes: form.sizes
         .split(",")
         .map((s) => s.trim())
@@ -367,6 +372,7 @@ export default function AddEditProductPage() {
       if (isEdit && id) {
         const res = await productsService.adminUpdate(id, payload);
         if (res.success) {
+          notify.ok(`"${payload.name}" saved`);
           navigate("/admin/products");
         } else {
           setError(res.message || "Update failed");
@@ -374,6 +380,7 @@ export default function AddEditProductPage() {
       } else {
         const res = await productsService.adminCreate(payload);
         if (res.success) {
+          notify.ok(`"${payload.name}" saved`);
           navigate("/admin/products");
         } else {
           setError(res.message || "Creation failed");
@@ -390,52 +397,40 @@ export default function AddEditProductPage() {
         msg = err.response?.data?.message || err.message || "Failed to save product.";
       }
       setError(msg);
+      window.scrollTo({ top: 0, behavior: "smooth" }); // the message is above the form
     } finally {
       setLoading(false);
     }
   };
 
   if (fetching) {
-    return <div className="p-12 text-center text-xs text-[#9B8B7E]">Loading piece information...</div>;
+    return <div className="p-12 text-center text-xs text-text-muted">Loading piece information...</div>;
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <div className="max-w-4xl mx-auto space-y-4">
       {/* Back link */}
       <Link
         to="/admin/products"
-        className="inline-flex items-center gap-1.5 text-xs text-[#9B8B7E] hover:text-[#1C1814] uppercase tracking-wider transition-colors"
+        className="py-2 -my-2 inline-flex items-center gap-1.5 text-sm text-text-secondary hover:text-text-primary"
       >
-        <ArrowLeft size={14} /> Back to Catalog
+        <ArrowLeft size={14} aria-hidden /> Back to products
       </Link>
 
-      <div className="bg-white border border-[#E0D8CE] p-6 md:p-10 rounded-xs shadow-xs">
-        <div className="border-b border-[#E0D8CE] pb-5 mb-8">
-          <span className="text-[0.65rem] tracking-[0.2em] uppercase text-[#C9A96E] font-medium block mb-1">
-            Boutique Piece
-          </span>
-          <h1 className="text-2xl font-semibold text-[#1C1814]" style={{ fontFamily: "var(--font-display)" }}>
-            {isEdit ? "Edit Collection Piece" : "Add New Collection Piece"}
-          </h1>
-          <p className="text-xs text-[#9B8B7E] mt-0.5">
-            Configure metadata, luxury craft descriptions, and model imagery.
-          </p>
-        </div>
+      <div className="bg-white border border-[#E0D8CE] p-4 sm:p-6 lg:p-7 rounded-xs shadow-xs">
+        <PageHead title={isEdit ? "Edit piece" : "Add a piece"} note="Name, price, craft details, photos and videos shown on the website." />
 
-        {error && (
-          <div className="mb-6 p-4 bg-red-50 border-l-2 border-red-500 text-red-700 text-xs">
-            {error}
-          </div>
-        )}
+        {error && <p role="alert" className="notice-error mb-6">{error}</p>}
 
-        <form onSubmit={handleSubmit} className="space-y-6">
+        <form onSubmit={handleSubmit} className="space-y-4">
           {/* Title & Slug */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E] mb-1.5">
+              <label htmlFor="piece-piece-name" className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E] mb-1.5">
                 Piece Name *
               </label>
               <input
+                id="piece-piece-name"
                 type="text"
                 required
                 placeholder="e.g. Royal Emerald Chikankari Suit"
@@ -446,10 +441,11 @@ export default function AddEditProductPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E] mb-1.5">
+              <label htmlFor="piece-slug-url-identifier" className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E] mb-1.5">
                 Slug (URL Identifier) *
               </label>
               <input
+                id="piece-slug-url-identifier"
                 type="text"
                 required
                 placeholder="e.g. royal-emerald-chikankari-suit"
@@ -463,13 +459,14 @@ export default function AddEditProductPage() {
           {/* Category & Pricing */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E] mb-1.5">
+              <label htmlFor="piece-category" className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E] mb-1.5">
                 Category *
               </label>
               <select
+                id="piece-category"
                 value={form.category}
                 onChange={(e) => setForm({ ...form, category: e.target.value })}
-                className="form-input text-sm cursor-pointer"
+                className="form-input form-select text-sm cursor-pointer"
               >
                 {/* Ensure current category is always represented even if custom */}
                 {form.category && !availableCategories.includes(form.category) && (
@@ -484,13 +481,14 @@ export default function AddEditProductPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E] mb-1.5">
+              <label htmlFor="piece-pricing-mode" className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E] mb-1.5">
                 Pricing Mode
               </label>
               <select
+                id="piece-pricing-mode"
                 value={form.priceDisplayMode}
                 onChange={(e) => setForm({ ...form, priceDisplayMode: e.target.value as PriceDisplayMode })}
-                className="form-input text-sm cursor-pointer"
+                className="form-input form-select text-sm cursor-pointer"
               >
                 <option value="price_on_request">Price On Request (Luxury standard)</option>
                 <option value="fixed_price">Fixed Price (PKR)</option>
@@ -499,10 +497,11 @@ export default function AddEditProductPage() {
 
             {form.priceDisplayMode === "fixed_price" && (
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E] mb-1.5">
+                <label htmlFor="piece-price-pkr" className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E] mb-1.5">
                   Price (PKR)
                 </label>
                 <input
+                  id="piece-price-pkr"
                   type="number"
                   placeholder="e.g. 85000"
                   value={form.price}
@@ -515,10 +514,11 @@ export default function AddEditProductPage() {
 
           {/* Description */}
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E] mb-1.5">
+            <label htmlFor="piece-curated-editorial-description" className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E] mb-1.5">
               Curated Editorial Description
             </label>
             <textarea
+              id="piece-curated-editorial-description"
               rows={3}
               placeholder="Describe the fabric feel, silhouette, embroidery heritage, and styling recommendations..."
               value={form.description}
@@ -530,10 +530,11 @@ export default function AddEditProductPage() {
           {/* Fabric, Craftsmanship, Color */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E] mb-1.5">
+              <label htmlFor="piece-fabric" className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E] mb-1.5">
                 Fabric
               </label>
               <input
+                id="piece-fabric"
                 type="text"
                 placeholder="e.g. Pure Chiffon / Raw Silk"
                 value={form.fabric}
@@ -543,10 +544,11 @@ export default function AddEditProductPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E] mb-1.5">
+              <label htmlFor="piece-handcraft-technique" className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E] mb-1.5">
                 Handcraft Technique
               </label>
               <input
+                id="piece-handcraft-technique"
                 type="text"
                 placeholder="e.g. Kamdani & Mukesh work"
                 value={form.craftsmanship}
@@ -556,10 +558,11 @@ export default function AddEditProductPage() {
             </div>
 
             <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E] mb-1.5">
+              <label htmlFor="piece-colorway" className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E] mb-1.5">
                 Colorway
               </label>
               <input
+                id="piece-colorway"
                 type="text"
                 placeholder="e.g. Ivory White / Blush Pink"
                 value={form.color}
@@ -571,10 +574,11 @@ export default function AddEditProductPage() {
 
           {/* Sizing */}
           <div>
-            <label className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E] mb-1.5">
+            <label htmlFor="piece-available-sizes-comma-separated" className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E] mb-1.5">
               Available Sizes (Comma separated)
             </label>
             <input
+              id="piece-available-sizes-comma-separated"
               type="text"
               placeholder="Free Size, Custom Stitching Available"
               value={form.sizes}
@@ -587,10 +591,10 @@ export default function AddEditProductPage() {
           <div className="border-t border-[#E0D8CE] pt-6 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E]">
+                <p className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E]">
                   Piece Imagery ({form.images.length} attached)
-                </label>
-                <p className="text-[0.75rem] text-[#9B8B7E]">
+                </p>
+                <p className="text-[0.75rem] text-text-muted">
                   The first photo (#1) will be the primary cover displayed in collections and preview cards.
                 </p>
               </div>
@@ -653,7 +657,7 @@ export default function AddEditProductPage() {
                       ? "Uploading photos from your device to server..."
                       : "Click to select photos from PC / Device or drag & drop here"}
                   </p>
-                  <p className="text-[0.7rem] text-[#9B8B7E] mt-0.5">
+                  <p className="text-[0.75rem] text-text-muted mt-0.5">
                     Supports JPG, PNG, WEBP, AVIF (up to 15MB each). Select multiple files at once.
                   </p>
                 </div>
@@ -686,7 +690,7 @@ export default function AddEditProductPage() {
             {/* Current Images Gallery */}
             {form.images.length > 0 ? (
               <div className="space-y-2">
-                <div className="flex items-center justify-between text-[0.7rem] uppercase tracking-wider text-[#9B8B7E] font-semibold">
+                <div className="flex items-center justify-between text-[0.75rem] uppercase tracking-wider text-text-muted font-semibold">
                   <span>Attached Photos ({form.images.length} total)</span>
                   <span className="normal-case font-normal text-xs text-[#6B5B4E]">
                     Drag cards or use arrow buttons to reorder.
@@ -766,7 +770,7 @@ export default function AddEditProductPage() {
                       {/* Bottom Controls: Reorder arrows & Cover badge */}
                       <div className="absolute bottom-1 left-1 right-1 flex items-center justify-between pointer-events-none">
                         <span
-                          className={`text-[0.6rem] px-1.5 py-0.5 rounded-xs font-semibold shadow-xs ${
+                          className={`text-[0.75rem] px-1.5 py-0.5 rounded-xs font-semibold shadow-xs ${
                             idx === 0
                               ? "bg-[#C9A96E] text-[#1C1814]"
                               : "bg-black/75 text-white"
@@ -817,14 +821,14 @@ export default function AddEditProductPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
               {/* Add via URL */}
               <div className="bg-[#FAF8F5] border border-[#E0D8CE] p-3 rounded-xs">
-                <label className="block text-[0.65rem] uppercase tracking-wider text-[#6B5B4E] font-semibold mb-1.5">
+                <label className="block text-[0.75rem] uppercase tracking-wider text-[#6B5B4E] font-semibold mb-1.5">
                   Add via Image URL
                 </label>
                 <div className="flex gap-2">
                   <div className="relative flex-1">
                     <LinkIcon
                       size={13}
-                      className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#9B8B7E]"
+                      className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted"
                     />
                     <input
                       type="url"
@@ -854,18 +858,18 @@ export default function AddEditProductPage() {
               {/* Quick-Pick Model Photos from Products Folder */}
               <div className="bg-[#FAF8F5] border border-[#E0D8CE] p-3 rounded-xs">
                 <div className="flex items-center justify-between mb-1.5">
-                  <span className="text-[0.65rem] uppercase tracking-wider text-[#6B5B4E] font-semibold">
+                  <span className="text-[0.75rem] uppercase tracking-wider text-[#6B5B4E] font-semibold">
                     Photoshoot Models ({MODEL_CATALOG.length}):
                   </span>
                   <button
                     type="button"
                     onClick={() => setShowCatalogModal(true)}
-                    className="text-[0.65rem] text-[#C9A96E] hover:text-[#1C1814] font-medium underline flex items-center gap-1 cursor-pointer"
+                    className="tap text-[0.75rem] text-gold-text hover:text-text-primary font-medium underline flex items-center gap-1 cursor-pointer"
                   >
                     <ImagePlus size={11} /> Browse All ({MODEL_CATALOG.length})
                   </button>
                 </div>
-                <div className="flex flex-wrap gap-1 max-h-20 overflow-y-auto pr-1">
+                <div className="flex flex-wrap gap-1 max-h-20 pointer-coarse:max-h-28 overflow-y-auto pr-1">
                   {MODEL_CATALOG.map((model) => {
                     const isAttached =
                       form.images.includes(model.cloudinaryUrl) ||
@@ -876,7 +880,7 @@ export default function AddEditProductPage() {
                         key={model.id}
                         onClick={() => (isAttached ? null : handleAddImage(model.cloudinaryUrl))}
                         disabled={isAttached}
-                        className={`text-[0.65rem] px-2 py-0.5 border rounded-xs transition-colors ${
+                        className={`text-[0.75rem] px-2 py-0.5 pointer-coarse:py-1.5 border rounded-xs transition-colors ${
                           isAttached
                             ? "bg-gray-200 text-gray-400 border-gray-300 cursor-not-allowed"
                             : "bg-white text-[#1C1814] border-[#E0D8CE] hover:border-[#C9A96E] cursor-pointer"
@@ -898,11 +902,11 @@ export default function AddEditProductPage() {
               <div>
                 <div className="flex items-center gap-2">
                   <Film size={15} className="text-[#C9A96E]" />
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E]">
+                  <p className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E]">
                     Product Videos (Optional) ({(form.videos || []).length} attached)
-                  </label>
+                  </p>
                 </div>
-                <p className="text-[0.75rem] text-[#9B8B7E] mt-0.5">
+                <p className="text-[0.75rem] text-text-muted mt-0.5">
                   Showcase the drape, fabric luster, or ensemble motion. Videos play muted with user controls in the product gallery.
                 </p>
               </div>
@@ -972,7 +976,7 @@ export default function AddEditProductPage() {
                       ? "Uploading showcase video to server..."
                       : "Click to select video from PC / Device or drag & drop here"}
                   </p>
-                  <p className="text-[0.7rem] text-[#9B8B7E] mt-0.5">
+                  <p className="text-[0.75rem] text-text-muted mt-0.5">
                     Supports MP4, WebM, QuickTime MOV (up to 50MB each).
                   </p>
                 </div>
@@ -996,7 +1000,7 @@ export default function AddEditProductPage() {
             {/* Attached Videos Gallery */}
             {form.videos && form.videos.length > 0 ? (
               <div className="space-y-2">
-                <div className="flex items-center justify-between text-[0.7rem] uppercase tracking-wider text-[#9B8B7E] font-semibold">
+                <div className="flex items-center justify-between text-[0.75rem] uppercase tracking-wider text-text-muted font-semibold">
                   <span>Attached Videos ({form.videos.length} total)</span>
                   <span className="normal-case font-normal text-xs text-[#6B5B4E]">
                     Preview with controls below.
@@ -1075,14 +1079,14 @@ export default function AddEditProductPage() {
 
             {/* Add Video via URL */}
             <div className="bg-[#FAF8F5] border border-[#E0D8CE] p-3 rounded-xs">
-              <label className="block text-[0.65rem] uppercase tracking-wider text-[#6B5B4E] font-semibold mb-1.5">
+              <label className="block text-[0.75rem] uppercase tracking-wider text-[#6B5B4E] font-semibold mb-1.5">
                 Add via Video URL / External Clip
               </label>
               <div className="flex gap-2">
                 <div className="relative flex-1">
                   <LinkIcon
                     size={13}
-                    className="absolute left-2.5 top-1/2 -translate-y-1/2 text-[#9B8B7E]"
+                    className="absolute left-2.5 top-1/2 -translate-y-1/2 text-text-muted"
                   />
                   <input
                     type="url"
@@ -1112,13 +1116,14 @@ export default function AddEditProductPage() {
 
           {/* Availability Status */}
           <div className="border-t border-[#E0D8CE] pt-6">
-            <label className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E] mb-2">
+            <label htmlFor="piece-availability-status" className="block text-xs font-semibold uppercase tracking-wider text-[#6B5B4E] mb-2">
               Availability Status
             </label>
             <select
+              id="piece-availability-status"
               value={form.availability}
               onChange={(e) => setForm({ ...form, availability: e.target.value as ProductAvailability })}
-              className="form-input text-sm cursor-pointer max-w-xs"
+              className="form-input form-select text-sm cursor-pointer max-w-xs"
             >
               <option value="Available">Available — ready for private viewing</option>
               <option value="Reserved">Reserved — held for a client</option>
@@ -1173,15 +1178,13 @@ export default function AddEditProductPage() {
 
       {/* Model Photoshoot Catalog Quick Picker Modal */}
       {showCatalogModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="bg-white max-w-2xl w-full p-6 rounded-xs shadow-xl space-y-4 max-h-[85vh] flex flex-col">
+        <div ref={catalogBox} role="dialog" aria-modal="true" aria-label="Choose from the photoshoot" className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <div className="bg-white max-w-2xl w-full p-6 rounded-xs shadow-xl space-y-4 max-h-[85dvh] flex flex-col">
             <div className="flex items-center justify-between border-b border-[#E0D8CE] pb-3">
-              <h3 className="text-base font-semibold text-[#1C1814]" style={{ fontFamily: "var(--font-display)" }}>
+              <h2 className="text-base font-semibold text-[#1C1814]" style={{ fontFamily: "var(--font-display)" }}>
                 Choose Model Photos for Piece
-              </h3>
-              <button onClick={() => setShowCatalogModal(false)} className="text-[#6B5B4E] hover:text-[#1C1814] text-lg font-bold cursor-pointer">
-                ✕
-              </button>
+              </h2>
+              <button type="button" onClick={() => setShowCatalogModal(false)} className="icon-btn" aria-label="Close">✕</button>
             </div>
             <p className="text-xs text-[#6B5B4E]">
               Click any of the {MODEL_CATALOG.length} boutique photoshoot models to attach to this piece.
@@ -1213,7 +1216,7 @@ export default function AddEditProductPage() {
                       decoding="async"
                       onError={(e) => handleMediaImageError(e, model.localUrl)}
                     />
-                    <span className={`absolute bottom-1 right-1 text-[0.6rem] px-1 rounded-xs font-semibold ${
+                    <span className={`absolute bottom-1 right-1 text-[0.75rem] px-1 rounded-xs font-semibold ${
                       isAttached ? "bg-emerald-600 text-white" : "bg-black/75 text-white"
                     }`}>
                       #{model.number} {isAttached ? "✓" : ""}

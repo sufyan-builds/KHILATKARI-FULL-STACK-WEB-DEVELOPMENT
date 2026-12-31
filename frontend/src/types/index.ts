@@ -72,6 +72,7 @@ export interface AppointmentCreate {
   interestedPiece?: string;
   productId?: string;
   message?: string;
+  turnstileToken?: string;
 }
 
 export interface AppointmentsResponse {

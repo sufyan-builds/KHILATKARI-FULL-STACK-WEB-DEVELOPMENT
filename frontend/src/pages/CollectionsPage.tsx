@@ -79,6 +79,7 @@ export default function CollectionsPage() {
       .catch(() => {});
   }, []);
 
+  const [attempt, setAttempt] = useState(0);
   const [searchInput, setSearchInput] = useState(search);
   const [prevSearch, setPrevSearch] = useState(search);
 
@@ -119,7 +120,7 @@ export default function CollectionsPage() {
         }
       })
       .finally(() => setLoading(false));
-  }, [category, search, page]);
+  }, [category, search, page, attempt]);
 
   const setCategory = (cat: string) => {
     setSearchParams((p) => {
@@ -147,7 +148,7 @@ export default function CollectionsPage() {
   return (
     <div className="min-h-screen bg-[#FAF8F5]">
       {/* Page header */}
-      <div className="bg-[#F2EDE6] border-b border-[#E0D8CE] py-14 md:py-20">
+      <div className="bg-[#F2EDE6] border-b border-[#E0D8CE] py-9 md:py-[clamp(1.75rem,5svh,4rem)]">
         <div className="container-main text-center">
           <p className="section-label mb-3">{cms?.label || "Private Lookbook"}</p>
           <h1
@@ -157,22 +158,23 @@ export default function CollectionsPage() {
             {cms?.heading || "The Collection"}
           </h1>
           <div className="divider-gold" />
-          <p className="text-[#6B5B4E] mt-4 max-w-md mx-auto text-sm leading-relaxed">
+          <p className="text-[#6B5B4E] mt-4 max-w-xl mx-auto text-sm leading-relaxed">
             {cms?.description || "Each piece is handcrafted and available for private viewing at your home. Browse, explore, then book an appointment to see them in person."}
           </p>
         </div>
       </div>
 
-      <div className="container-main py-8 md:py-12">
+      <div className="container-main py-6 md:py-8">
         {/* Search + Filter bar */}
-        <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 mb-6 sm:mb-8">
+        <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 mb-4 sm:mb-5">
           {/* Search */}
           <form onSubmit={handleSearch} className="form-group flex-1">
             <span className="form-input-icon">
-              <Search size={18} className="text-[#9B8B7E]" />
+              <Search size={18} className="text-text-muted" />
             </span>
             <input
-              type="text"
+              type="search"
+              aria-label="Search the collection"
               id="collection-search"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
@@ -183,7 +185,7 @@ export default function CollectionsPage() {
               <button
                 type="button"
                 onClick={clearSearch}
-                className="absolute right-3 top-1/2 -translate-y-1/2 p-2 text-[#9B8B7E] hover:text-[#1C1814] cursor-pointer"
+                className="absolute right-3 top-1/2 -translate-y-1/2 p-2 text-text-muted hover:text-[#1C1814] cursor-pointer"
                 aria-label="Clear search"
               >
                 <X size={16} />
@@ -193,7 +195,7 @@ export default function CollectionsPage() {
 
           {/* Result count */}
           {!loading && (
-            <div className="flex items-center text-xs sm:text-sm text-[#6B5B4E] whitespace-nowrap px-1">
+            <div role="status" className="flex items-center text-xs sm:text-sm text-[#6B5B4E] whitespace-nowrap px-1">
               <SlidersHorizontal size={15} className="mr-2 text-[#C9A96E]" />
               {total} {total === 1 ? "piece" : "pieces"} found
             </div>
@@ -201,7 +203,7 @@ export default function CollectionsPage() {
         </div>
 
         {/* Category filters — horizontally swipeable on mobile, wrapping on tablet/desktop */}
-        <div className="flex gap-2 overflow-x-auto pb-3 mb-8 sm:mb-10 -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap scrollbar-none">
+        <div className="flex gap-2 overflow-x-auto pb-3 mb-3 sm:mb-4 -mx-4 px-4 sm:mx-0 sm:px-0 sm:flex-wrap scrollbar-none">
           {(() => {
             const filterList = [
               "All",
@@ -222,9 +224,11 @@ export default function CollectionsPage() {
             return filterList.map((cat) => (
               <button
                 key={cat}
+                type="button"
+                aria-pressed={isSelected(cat)}
                 id={`filter-${cat.toLowerCase().replace(/\s+/g, "-")}`}
                 onClick={() => setCategory(cat)}
-                className={`px-3.5 py-2 text-xs font-medium tracking-[0.08em] uppercase border transition-all duration-200 whitespace-nowrap flex-shrink-0 cursor-pointer ${
+                className={`px-4 min-h-11 text-[0.875rem] font-medium border transition-all duration-200 whitespace-nowrap flex-shrink-0 cursor-pointer ${
                   isSelected(cat)
                     ? "bg-[#1C1814] text-[#FAF8F5] border-[#1C1814]"
                     : "bg-white text-[#6B5B4E] border-[#E0D8CE] hover:border-[#1C1814] hover:text-[#1C1814]"
@@ -239,7 +243,8 @@ export default function CollectionsPage() {
         {/* Error */}
         {error && (
           <div className="text-center py-16 text-[#B85C5C]">
-            <p>{error}</p>
+            <p role="alert" className="mb-4">{error}</p>
+            <button type="button" className="btn-outline btn-sm" onClick={() => setAttempt(attempt + 1)}>Try again</button>
           </div>
         )}
 
@@ -276,12 +281,12 @@ export default function CollectionsPage() {
           return (
             <div className="text-center py-20 px-4">
               <p
-                className="text-display-sm text-[#9B8B7E] mb-3"
+                className="text-display-sm text-text-muted mb-3"
                 style={{ fontFamily: "var(--font-display)" }}
               >
                 No pieces found
               </p>
-              <p className="text-sm text-[#9B8B7E] mb-6 max-w-sm mx-auto">
+              <p className="text-sm text-text-muted mb-6 max-w-sm mx-auto">
                 Try a different category, clear your search, or request a private appointment to view upcoming pieces.
               </p>
               <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
@@ -302,7 +307,7 @@ export default function CollectionsPage() {
 
         {/* Appointment CTA Banner */}
         {!loading && !error && products.length > 0 && (
-          <div className="mb-8 sm:mb-10 flex flex-col sm:flex-row items-center justify-between gap-4 bg-[#1C1814] text-[#FAF8F5] p-5 sm:p-6">
+          <div className="mb-6 flex flex-col sm:flex-row items-center justify-between gap-4 bg-[#1C1814] text-[#FAF8F5] p-5 sm:px-5 sm:py-3">
             <div className="text-center sm:text-left">
               <p className="text-xs uppercase tracking-[0.15em] text-[#C9A96E] font-semibold mb-1">Private Viewing Available</p>
               <p className="text-xs sm:text-sm text-[#D4C8BC]">Interested in a piece? We bring it to your home.</p>
@@ -319,6 +324,7 @@ export default function CollectionsPage() {
         {/* Products grid */}
         {!loading && !error && products.length > 0 && (
           <>
+            <h2 className="sr-only">Pieces</h2>
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 md:gap-6">
               {products.map((p) => (
                 <ProductCard key={p.id} product={p} />
@@ -336,7 +342,7 @@ export default function CollectionsPage() {
                     onClick={() => setSearchParams((p) => { p.set("page", String(i + 1)); return p; })}
                     aria-label={`Page ${i + 1}`}
                     aria-current={page === i + 1 ? "page" : undefined}
-                    className={`w-9 h-9 text-sm border transition-all cursor-pointer ${
+                    className={`w-11 h-11 text-sm border transition-all cursor-pointer ${
                       page === i + 1
                         ? "bg-[#1C1814] text-white border-[#1C1814]"
                         : "border-[#E0D8CE] text-[#6B5B4E] hover:border-[#1C1814]"

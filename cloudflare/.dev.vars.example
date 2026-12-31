@@ -1,0 +1,10 @@
+# Copy to .dev.vars for local secrets. Never commit real values.
+# In a deployed Worker, secrets are set with `wrangler secret put`, never in wrangler.jsonc.
+
+# Turnstile: these are Cloudflare's published TEST keys. They always pass, work on localhost and need no account.
+# The Worker refuses them when ENVIRONMENT is "production".
+TURNSTILE_SITE_KEY=1x00000000000000000000AA
+TURNSTILE_SECRET=1x0000000000000000000000000000000AA
+
+# Only for `vite dev` on port 5173 (it proxies to the Worker):
+# ALLOWED_ORIGINS=http://localhost:5173

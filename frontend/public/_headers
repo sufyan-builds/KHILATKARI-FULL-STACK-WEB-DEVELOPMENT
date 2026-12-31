@@ -1,0 +1,7 @@
+# Cloudflare static assets only (files that bypass the Worker). Vercel ignores this file.
+/assets/*
+  Cache-Control: public, max-age=31536000, immutable
+  X-Content-Type-Options: nosniff
+/images/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+  X-Content-Type-Options: nosniff

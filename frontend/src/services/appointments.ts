@@ -11,6 +11,7 @@ export const appointmentsService = {
   async adminGetAll(params?: {
     status?: string;
     city?: string;
+    date?: string;
     page?: number;
     limit?: number;
   }): Promise<ApiResponse<AppointmentsResponse>> {

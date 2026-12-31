@@ -2,7 +2,7 @@
  * CMS Panel Components for VisualsAdminPage
  * Provides UI for Statement CTA, About Page, and Collections Page CMS editing.
  */
-import React, { useRef, useState } from "react";
+import React, { useId, useRef, useState } from "react";
 import {
   Upload,
   Image as ImageIcon,
@@ -18,6 +18,8 @@ import {
 } from "lucide-react";
 import { productsService } from "../../services/products";
 import { homepageService } from "../../services/homepage";
+import { useModal } from "../../components/admin/useModal";
+import { apiErrorMessage } from "../../services/api";
 import { getMediaUrl, handleMediaImageError } from "../../utils/media";
 import type { HomepageContentConfig, ImagePositionConfig } from "../../services/homepage";
 import { MODEL_CATALOG } from "../../data/models";
@@ -51,6 +53,7 @@ function ImageSlotEditor({
 }: ImageSlotEditorProps) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [showPicker, setShowPicker] = useState(false);
+  const catalogBox = useModal(showPicker, () => setShowPicker(false));
 
   const current: ImagePositionConfig = slot || {
     imageUrl: defaultSrc,
@@ -81,8 +84,8 @@ function ImageSlotEditor({
           setToast({ type: "success", text: `${label} image updated. Click Save Changes to persist.` });
         }
       }
-    } catch {
-      setToast({ type: "error", text: `Failed to upload ${label} image.` });
+    } catch (err) {
+      setToast({ type: "error", text: apiErrorMessage(err, `Failed to upload ${label} image.`) });
     } finally {
       setUploading(false);
       if (fileRef.current) fileRef.current.value = "";
@@ -91,7 +94,7 @@ function ImageSlotEditor({
 
   return (
     <div className="border border-[#E0D8CE] bg-white p-4 space-y-3">
-      <p className="text-[0.7rem] uppercase tracking-wider font-semibold text-[#6B5B4E]">{label}</p>
+      <p className="text-[0.75rem] uppercase tracking-wider font-semibold text-[#6B5B4E]">{label}</p>
 
       {/* Preview */}
       <div className={`relative overflow-hidden bg-[#F2EDE6] border border-[#E0D8CE] ${aspectClass} w-full`}>
@@ -111,12 +114,12 @@ function ImageSlotEditor({
             }}
           />
         ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center text-[#9B8B7E] p-4 text-center">
+          <div className="w-full h-full flex flex-col items-center justify-center text-text-muted p-4 text-center">
             <ImageIcon size={24} className="mb-1 text-[#C9A96E]" />
-            <span className="text-[0.7rem]">No image configured</span>
+            <span className="text-[0.75rem]">No image configured</span>
           </div>
         )}
-        <div className="absolute top-1 left-1 bg-black/60 text-white text-[0.6rem] px-1.5 py-0.5 rounded-xs pointer-events-none">
+        <div className="absolute top-1 left-1 bg-black/60 text-white text-[0.75rem] px-1.5 py-0.5 rounded-xs pointer-events-none">
           {(current.zoom ?? 1.0).toFixed(2)}× | X:{current.posX ?? 50}% Y:{current.posY ?? 0}%
         </div>
       </div>
@@ -127,7 +130,7 @@ function ImageSlotEditor({
           type="button"
           onClick={() => fileRef.current?.click()}
           disabled={uploading}
-          className="btn-outline text-xs py-1.5 flex items-center justify-center gap-1 cursor-pointer"
+          className="btn-outline btn-sm flex items-center justify-center gap-1 cursor-pointer"
         >
           {uploading ? <Loader2 size={12} className="animate-spin" /> : <Upload size={12} />}
           Upload from PC
@@ -135,7 +138,7 @@ function ImageSlotEditor({
         <button
           type="button"
           onClick={() => setShowPicker(true)}
-          className="btn-outline text-xs py-1.5 flex items-center justify-center gap-1 cursor-pointer"
+          className="btn-outline btn-sm flex items-center justify-center gap-1 cursor-pointer"
         >
           <ImageIcon size={12} /> Choose Model
         </button>
@@ -150,9 +153,10 @@ function ImageSlotEditor({
 
       {/* Zoom */}
       <div className="flex items-center gap-2 text-xs">
-        <ZoomOut size={13} className="text-[#9B8B7E]" />
+        <ZoomOut size={13} className="text-text-muted" />
         <input
           type="range"
+          aria-label={`${label}: zoom`}
           min="0.8"
           max="2.5"
           step="0.05"
@@ -160,15 +164,16 @@ function ImageSlotEditor({
           onChange={(e) => update({ zoom: parseFloat(e.target.value) })}
           className="flex-1 accent-[#C9A96E]"
         />
-        <ZoomIn size={13} className="text-[#9B8B7E]" />
-        <span className="font-mono text-[0.7rem] text-[#6B5B4E] w-10 text-right">{(current.zoom ?? 1.0).toFixed(2)}×</span>
+        <ZoomIn size={13} className="text-text-muted" />
+        <span className="font-mono text-[0.75rem] text-[#6B5B4E] w-10 text-right">{(current.zoom ?? 1.0).toFixed(2)}×</span>
       </div>
 
       {/* Y-axis */}
       <div className="flex items-center gap-2 text-xs">
-        <ArrowUp size={13} className="text-[#9B8B7E]" />
+        <ArrowUp size={13} className="text-text-muted" />
         <input
           type="range"
+          aria-label={`${label}: vertical position`}
           min="0"
           max="100"
           step="1"
@@ -176,15 +181,16 @@ function ImageSlotEditor({
           onChange={(e) => update({ posY: parseInt(e.target.value, 10) })}
           className="flex-1 accent-[#C9A96E]"
         />
-        <ArrowDown size={13} className="text-[#9B8B7E]" />
-        <span className="font-mono text-[0.7rem] text-[#6B5B4E] w-10 text-right">Y:{current.posY ?? 0}%</span>
+        <ArrowDown size={13} className="text-text-muted" />
+        <span className="font-mono text-[0.75rem] text-[#6B5B4E] w-10 text-right">Y:{current.posY ?? 0}%</span>
       </div>
 
       {/* X-axis */}
       <div className="flex items-center gap-2 text-xs">
-        <ArrowLeft size={13} className="text-[#9B8B7E]" />
+        <ArrowLeft size={13} className="text-text-muted" />
         <input
           type="range"
+          aria-label={`${label}: horizontal position`}
           min="0"
           max="100"
           step="1"
@@ -192,26 +198,26 @@ function ImageSlotEditor({
           onChange={(e) => update({ posX: parseInt(e.target.value, 10) })}
           className="flex-1 accent-[#C9A96E]"
         />
-        <ArrowRight size={13} className="text-[#9B8B7E]" />
-        <span className="font-mono text-[0.7rem] text-[#6B5B4E] w-10 text-right">X:{current.posX ?? 50}%</span>
+        <ArrowRight size={13} className="text-text-muted" />
+        <span className="font-mono text-[0.75rem] text-[#6B5B4E] w-10 text-right">X:{current.posX ?? 50}%</span>
       </div>
 
       {/* Reset */}
       <button
         type="button"
         onClick={() => update({ zoom: 1.0, posX: 50, posY: 0 })}
-        className="text-xs text-[#9B8B7E] hover:text-[#1C1814] underline flex items-center gap-1 cursor-pointer"
+        className="text-xs text-text-muted hover:text-[#1C1814] underline flex items-center gap-1 cursor-pointer"
       >
         <RotateCcw size={11} /> Reset position
       </button>
 
       {/* Catalog picker modal */}
       {showPicker && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="bg-white max-w-2xl w-full p-6 rounded-xs shadow-xl space-y-4 max-h-[85vh] flex flex-col">
+        <div ref={catalogBox} role="dialog" aria-modal="true" aria-label="Choose from the photoshoot" className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <div className="bg-white max-w-2xl w-full p-6 rounded-xs shadow-xl space-y-4 max-h-[85dvh] flex flex-col">
             <div className="flex items-center justify-between border-b border-[#E0D8CE] pb-3">
-              <h3 className="text-base font-semibold text-[#1C1814]">Choose from Photoshoot Catalog — {label}</h3>
-              <button onClick={() => setShowPicker(false)} className="text-[#6B5B4E] hover:text-[#1C1814] text-lg font-bold cursor-pointer">✕</button>
+              <h2 className="text-base font-semibold text-[#1C1814]">Choose from Photoshoot Catalog — {label}</h2>
+              <button type="button" onClick={() => setShowPicker(false)} className="icon-btn" aria-label="Close">✕</button>
             </div>
             <p className="text-xs text-[#6B5B4E]">
               Select any of the {MODEL_CATALOG.length} boutique photoshoot models to use for {label}.
@@ -249,7 +255,7 @@ function ImageSlotEditor({
                       decoding="async"
                       onError={(e) => handleMediaImageError(e, model.localUrl)}
                     />
-                    <span className="absolute bottom-1 right-1 bg-black/75 text-white text-[0.6rem] px-1 rounded-xs">
+                    <span className="absolute bottom-1 right-1 bg-black/75 text-white text-[0.75rem] px-1 rounded-xs">
                       #{model.number}
                     </span>
                   </button>
@@ -257,7 +263,7 @@ function ImageSlotEditor({
               })}
             </div>
             <div className="flex justify-end pt-2 border-t border-[#E0D8CE]">
-              <button type="button" onClick={() => setShowPicker(false)} className="btn-outline text-xs px-4 py-2 cursor-pointer">Cancel</button>
+              <button type="button" onClick={() => setShowPicker(false)} className="btn-outline btn-sm cursor-pointer">Cancel</button>
             </div>
           </div>
         </div>
@@ -284,11 +290,13 @@ function CmsTextField({
   multiline?: boolean;
   rows?: number;
 }) {
+  const id = useId();
   return (
     <div>
-      <label className="block text-[0.7rem] uppercase tracking-wider font-semibold text-[#6B5B4E] mb-1">{label}</label>
+      <label htmlFor={id} className="form-label">{label}</label>
       {multiline ? (
         <textarea
+          id={id}
           value={value}
           onChange={(e) => onChange(e.target.value)}
           rows={rows}
@@ -297,6 +305,7 @@ function CmsTextField({
         />
       ) : (
         <input
+          id={id}
           type="text"
           value={value}
           onChange={(e) => onChange(e.target.value)}
@@ -424,7 +433,7 @@ export function StatementCTAPanel({ content, setContent, uploading, setUploading
               placeholder="https://wa.me/... or /page"
               onChange={(v) => update({ button2Link: v })}
             />
-            <p className="text-[0.65rem] text-[#9B8B7E] mt-1">
+            <p className="text-[0.75rem] text-text-muted mt-1">
               If left empty, Button 2 will automatically open WhatsApp with a pre-filled booking message.
             </p>
           </div>
@@ -476,7 +485,7 @@ export function AboutPagePanel({ content, setContent, uploading, setUploading, s
 
       {/* Hero Section */}
       <div>
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-[#1C1814] border-b border-[#E0D8CE] pb-2 mb-4">Hero Section</h3>
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-[#1C1814] border-b border-[#E0D8CE] pb-2 mb-4">Hero Section</h2>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <CmsTextField
             label="Main Headline"
@@ -505,7 +514,7 @@ export function AboutPagePanel({ content, setContent, uploading, setUploading, s
 
       {/* Philosophy Section */}
       <div>
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-[#1C1814] border-b border-[#E0D8CE] pb-2 mb-4">Philosophy Section</h3>
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-[#1C1814] border-b border-[#E0D8CE] pb-2 mb-4">Philosophy Section</h2>
         <div className="space-y-4">
           <CmsTextField
             label="Philosophy Headline"
@@ -542,7 +551,7 @@ export function AboutPagePanel({ content, setContent, uploading, setUploading, s
 
       {/* Bottom CTA */}
       <div>
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-[#1C1814] border-b border-[#E0D8CE] pb-2 mb-4">Bottom CTA Section</h3>
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-[#1C1814] border-b border-[#E0D8CE] pb-2 mb-4">Bottom CTA Section</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <CmsTextField
             label="CTA Headline"
@@ -563,9 +572,9 @@ export function AboutPagePanel({ content, setContent, uploading, setUploading, s
 
       {/* Collage Images */}
       <div>
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-[#1C1814] border-b border-[#E0D8CE] pb-2 mb-4">
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-[#1C1814] border-b border-[#E0D8CE] pb-2 mb-4">
           Four-Image Collage (independently configurable)
-        </h3>
+        </h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           {(["collageImage1", "collageImage2", "collageImage3", "collageImage4"] as const).map((key, i) => (
             <ImageSlotEditor
@@ -582,7 +591,7 @@ export function AboutPagePanel({ content, setContent, uploading, setUploading, s
             />
           ))}
         </div>
-        <p className="text-[0.65rem] text-[#9B8B7E] mt-3">
+        <p className="text-[0.75rem] text-text-muted mt-3">
           Slot 1 &amp; 4 display as portrait (3:4). Slot 2 &amp; 3 display as square. All support independent zoom and focal point adjustment.
         </p>
       </div>
@@ -635,7 +644,7 @@ export function CollectionsPagePanel({
 
       {/* Live preview */}
       <div className="border border-[#E0D8CE] bg-[#F2EDE6] py-10 px-8 text-center">
-        <p className="text-[0.65rem] uppercase tracking-widest text-[#C9A96E] font-semibold mb-2">
+        <p className="text-[0.75rem] uppercase tracking-widest text-gold-text font-semibold mb-2">
           {col.label || "Private Lookbook"}
         </p>
         <h2 className="text-2xl font-medium text-[#1C1814] mb-2" style={{ fontFamily: "var(--font-display)" }}>
@@ -645,7 +654,7 @@ export function CollectionsPagePanel({
         <p className="text-xs text-[#6B5B4E] max-w-xs mx-auto leading-relaxed">
           {col.description || "Each piece is handcrafted and available for private viewing at your home."}
         </p>
-        <p className="text-[0.6rem] text-[#9B8B7E] mt-4 italic">↑ Live preview of Collections page header</p>
+        <p className="text-[0.75rem] text-text-muted mt-4 italic">↑ Live preview of Collections page header</p>
       </div>
     </div>
   );

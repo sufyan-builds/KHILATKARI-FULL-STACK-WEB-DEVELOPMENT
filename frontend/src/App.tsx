@@ -3,6 +3,7 @@ import { BrowserRouter, Routes, Route, useLocation, Link } from "react-router-do
 import PublicLayout from "./layouts/PublicLayout";
 import { lazy, Suspense } from "react";
 import HomePage from "./pages/HomePage";
+import RouteMeta from "./components/RouteMeta";
 
 // Lazy-loaded public pages
 const CollectionsPage = lazy(() => import("./pages/CollectionsPage"));
@@ -19,6 +20,8 @@ const ProductsAdminPage = lazy(() => import("./pages/admin/ProductsAdminPage"));
 const AddEditProductPage = lazy(() => import("./pages/admin/AddEditProductPage"));
 const AppointmentsAdminPage = lazy(() => import("./pages/admin/AppointmentsAdminPage"));
 const VisualsAdminPage = lazy(() => import("./pages/admin/VisualsAdminPage"));
+const MediaLibraryPage = lazy(() => import("./pages/admin/MediaLibraryPage"));
+const AccountPage = lazy(() => import("./pages/admin/AccountPage"));
 const CategoriesAdminPage = lazy(() => import("./pages/admin/CategoriesAdminPage"));
 
 // Scroll to top helper on navigation
@@ -37,7 +40,7 @@ function NotFoundPage() {
   return (
     <div className="min-h-[70vh] flex items-center justify-center bg-[#FAF8F5] px-4 py-20">
       <div className="text-center max-w-md bg-white border border-[#E0D8CE] p-10 shadow-xs">
-        <p className="text-display-lg text-[#C9A96E] mb-2" style={{ fontFamily: "var(--font-display)" }}>
+        <p className="text-display-lg text-gold-text mb-2" style={{ fontFamily: "var(--font-display)" }}>
           404
         </p>
         <h1 className="text-xl font-semibold text-[#1C1814] mb-3" style={{ fontFamily: "var(--font-display)" }}>
@@ -58,9 +61,10 @@ export default function App() {
   return (
     <BrowserRouter>
       <ScrollToTop />
+      <RouteMeta />
       <Suspense
         fallback={
-          <div className="min-h-[60vh] flex items-center justify-center bg-[#FAF8F5]">
+          <div role="status" aria-label="Loading" className="min-h-[60vh] flex items-center justify-center bg-[#FAF8F5]">
             <div className="w-7 h-7 rounded-full border-2 border-[#C9A96E] border-t-transparent animate-spin" />
           </div>
         }
@@ -89,6 +93,8 @@ export default function App() {
             <Route path="products/new" element={<AddEditProductPage />} />
             <Route path="products/:id/edit" element={<AddEditProductPage />} />
             <Route path="appointments" element={<AppointmentsAdminPage />} />
+            <Route path="media" element={<MediaLibraryPage />} />
+            <Route path="account" element={<AccountPage />} />
           </Route>
         </Routes>
       </Suspense>
