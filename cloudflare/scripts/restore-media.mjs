@@ -13,7 +13,7 @@ if (!store.hasBucket) { console.error("R2 is not switched on in wrangler.jsonc."
 const r = await restore(store, arg("--from") ?? fileURLToPath(new URL(`../backups/media${local ? "-local" : ""}`, import.meta.url)), { say: console.log });
 console.log(`\n${r.uploaded} files restored, ${r.present} were already there.`);
 for (const [key, text] of Object.entries({
-  damaged: "damaged in the backup", conflicts: "left alone because a different file is there", failed: "failed", notInBackup: "were already missing when the backup was made",
+  damaged: "damaged in the backup", conflicts: "left alone because a different file is there", failed: "failed", notInBackup: "are not in the backup (missing or failed when it was made)",
   entriesWrong: "library entries differ from the backup", notCounted: "not counted", brokenLinks: "used by a page but not in the library",
 })) if (r[key].length) console.log(`${r[key].length} ${text}: ${r[key].slice(0, 20).join(", ")}`);
 console.log(r.ok ? "Restore complete and verified." : "NOT complete. Read the lines above. The command can be repeated safely.");

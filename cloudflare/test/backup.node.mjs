@@ -115,6 +115,74 @@ test("a file missing in storage is reported, and an earlier good copy is kept an
   assert.equal((await backup(s, dir)).ok, true);
 });
 
+test("the manifest says complete only when every object is really in the backup", async () => {
+  const copy = `variants/${A}/max`;
+  for (const lost of [A, copy]) { // an original, and a smaller copy
+    const s = library(), dir = folder();
+    s.bucket.delete(lost);
+    const b = await backup(s, dir);
+    const m = readManifest(dir);
+    assert.deepEqual([b.ok, m.complete, m.missing, m.objects.some((o) => o.key === lost)], [false, false, [lost], false]);
+    assert.deepEqual((await backup(s, dir)).ok, false); // repeating it does not hide the loss
+    assert.equal(readManifest(dir).complete, false);
+    s.bucket.set(lost, { bytes: library().bucket.get(lost).bytes, type: "x" }); // same size, so it is accepted
+    assert.equal((await backup(s, dir)).ok, true);
+    assert.deepEqual([readManifest(dir).complete, readManifest(dir).missing], [true, []]);
+  }
+});
+
+test("an object lost at the source and here is not listed as backed up, and an earlier 'complete' is withdrawn", async () => {
+  const s = library(), dir = folder();
+  await backup(s, dir);
+  assert.equal(readManifest(dir).complete, true);
+  s.bucket.delete(B);
+  rmSync(join(dir, "r2", B));
+  await backup(s, dir);
+  const m = readManifest(dir);
+  assert.deepEqual([m.complete, m.missing, m.objects.some((o) => o.key === B)], [false, [B], false]);
+});
+
+test("failed objects, refused names and switched off storage also make it incomplete, and a restore names what is not there", async () => {
+  const s = library(), dir = folder(), off = folder();
+  s.fail = (key) => key === B;
+  s.add("uploads/2026-12/A-1.jpg", randomBytes(10)); // on Windows the same file name as A
+  await backup(s, dir);
+  const m = readManifest(dir);
+  assert.equal(m.complete, false);
+  assert.deepEqual(m.failed.length, 2);
+  const r = await restore(memoryStore(), dir);
+  assert.equal(r.ok, false);
+  assert.deepEqual(r.notInBackup.sort(), [...m.failed].sort());
+
+  const kept = folder(), t = library();
+  await backup(t, kept);
+  t.hasBucket = false; // every object fails now, but the good copies from before stay usable
+  assert.deepEqual([(await backup(t, kept)).ok, readManifest(kept).complete], [false, false]);
+  assert.equal((await restore(memoryStore(), kept)).uploaded, 4);
+
+  s.hasBucket = false;
+  assert.equal((await backup(s, off)).ok, false);
+  assert.equal(readManifest(off).complete, false);
+  const empty = memoryStore();
+  empty.hasBucket = false; // R2 never used: nothing is required, so nothing is missing
+  assert.equal((await backup(empty, folder())).ok, true);
+});
+
+test("a run that is stopped half-way leaves the manifest incomplete, and a restore from it says so", async () => {
+  const s = library(), dir = folder();
+  await backup(s, dir);
+  s.add("uploads/2026-12/new-4.jpg", randomBytes(50));
+  const query = s.query;
+  s.query = (sql) => (sql.includes("homepage_content") ? Promise.reject(new Error("stopped")) : query(sql));
+  await assert.rejects(backup(s, dir, { external: async () => true }), /stopped/);
+  assert.equal(readManifest(dir).complete, false);
+  rmSync(join(dir, "r2"), { recursive: true });
+  const m = readManifest(dir);
+  writeFileSync(join(dir, "manifest.json"), JSON.stringify({ ...m, objects: [] })); // stopped before the first file
+  const r = await restore(memoryStore(), dir);
+  assert.deepEqual([r.ok, r.notInBackup.length], [false, 5]);
+});
+
 test("files deleted from the library later stay in the backup folder", async () => {
   const s = library(), dir = folder();
   await backup(s, dir);
@@ -147,9 +215,15 @@ test("files on other addresses are saved too; a known missing one does not spoil
   s.db.prepare("INSERT INTO homepage_content (key, content, updated_at) VALUES ('homepage_main', ?, 'x')").run(JSON.stringify({ a: ok, b: known }));
   const external = async (url, to) => { if (url !== ok) return false; writeFileSync(to, "photo"); return true; };
   assert.equal((await backup(s, dir, { external })).ok, false);
+  assert.equal(readManifest(dir).complete, false); // nobody has recorded this loss yet
   s.db.prepare("INSERT INTO media_issues (id, owner_type, owner_ref, url, note, recorded_at) VALUES ('1','product','x',?,'404','x')").run(known);
   const r = await backup(s, dir, { external });
   assert.deepEqual([r.ok, r.externalMissing.length], [true, 1]);
+  assert.deepEqual([readManifest(dir).complete, readManifest(dir).externalMissing], [true, [{ url: known, known: true }]]); // accepted, but listed by name
+  s.bucket.delete(B);
+  rmSync(join(dir, "r2", B));
+  assert.equal((await backup(s, dir, { external })).ok, false); // the exception never covers an R2 object
+  assert.equal(readManifest(dir).complete, false);
   assert.equal(readFileSync(join(dir, readManifest(dir).external[0].file), "utf8"), "photo");
 });
 

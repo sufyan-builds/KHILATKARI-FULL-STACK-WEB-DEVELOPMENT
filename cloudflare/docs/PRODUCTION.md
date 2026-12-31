@@ -226,7 +226,9 @@ locally: all tables, rows and indexes came back.
 - `manifest.json`: size, SHA-256 and content type of each file, and the library entries.
 
 Repeat it as often as you like. Good files are checked and kept, broken or unfinished ones are fetched again, and
-files later deleted from the site stay in the folder. It ends with "Backup complete" only if every file is there.
+files later deleted from the site stay in the folder. It ends with "Backup complete", and `manifest.json` says
+`"complete": true`, only if every original and every copy is there. The one accepted gap is a file at another
+address whose loss is recorded in `media_issues` (today the saree video); `externalMissing` lists it by name.
 A file that is gone from storage is named, and an earlier good copy of it is never thrown away. The list of files
 comes from the database, so press *Check storage* in the media library first and repair the list if it asks.
 The built-in pictures (`/images`) are in Git. Keep a second copy of `backups/` on another disk.

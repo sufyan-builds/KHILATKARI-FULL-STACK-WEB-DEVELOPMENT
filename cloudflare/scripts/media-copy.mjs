@@ -94,21 +94,27 @@ export async function backup(store, dir, { say = () => {}, external, parallel = 
   mkdirSync(dir, { recursive: true });
   const before = readManifest(dir);
   const old = new Map([...(before?.objects ?? []), ...(before?.retired ?? [])].map((o) => [o.key, o]));
-  const { assets, objects } = store.hasBucket ? await expectedObjects(store) : { assets: [], objects: [] };
+  const { assets, objects } = await expectedObjects(store);
   const done = new Map();
   const result = { saved: 0, kept: 0, missing: [], failed: [] };
   const wanted = new Set(objects.map((o) => o.key));
   const file = join(dir, "manifest.json");
-  const manifest = (complete) => ({
-    version: 1, complete, updatedAt: new Date().toISOString(), assets,
-    objects: [...done.values(), ...(complete ? [] : [...old.values()].filter((o) => wanted.has(o.key) && !done.has(o.key)))].sort((a, b) => (a.key < b.key ? -1 : 1)),
+  const externalMissing = [];
+  // Complete means: every original and every copy the database lists is in this folder. While the run goes on it is false.
+  // The one accepted gap is a file at another address whose loss is recorded in media_issues; it is listed in externalMissing.
+  const isComplete = () => done.size === objects.length && !result.missing.length && !result.failed.length && externalMissing.every((e) => e.known);
+  const manifest = (finished) => ({
+    version: 1, complete: finished && isComplete(), updatedAt: new Date().toISOString(), assets,
+    objects: [...done.values(), ...(finished ? [] : [...old.values()].filter((o) => wanted.has(o.key) && !done.has(o.key)))].sort((a, b) => (a.key < b.key ? -1 : 1)),
     retired: [...old.values()].filter((o) => !wanted.has(o.key)), // deleted from the library since an earlier backup; the files are kept
-    missing: result.missing, external: before?.external ?? [],
+    missing: result.missing, failed: result.failed, external: before?.external ?? [], externalMissing,
   });
+  writeJson(file, manifest(false)); // a run that is stopped must not leave an older "complete" behind
 
   const lower = new Map();
   await inParallel(objects, parallel, async (o) => {
     try {
+      if (!store.hasBucket) throw new Error("R2 is not switched on in wrangler.jsonc, so this file cannot be read");
       const path = join(dir, "r2", safePath(o.key));
       const twin = lower.get(o.key.toLowerCase());
       if (twin) throw new Error(`differs from ${twin} only in upper and lower case`);
@@ -131,6 +137,8 @@ export async function backup(store, dir, { say = () => {}, external, parallel = 
       say(`saved ${o.key}`);
     } catch (e) {
       result.failed.push(o.key);
+      const prev = old.get(o.key);
+      if (prev && (await intact(join(dir, "r2", safePath(o.key)), prev))) done.set(o.key, prev); // an earlier good copy stays restorable
       say(`FAILED ${o.key}: ${e.message}`);
     }
   });
@@ -140,7 +148,6 @@ export async function backup(store, dir, { say = () => {}, external, parallel = 
   const urls = [...new Set(list.flatMap((r) => [...String(r.text).matchAll(/https?:\/\/[^"\\\s]+\.(?:jpe?g|png|webp|avif|gif|heic|heif|mp4|webm|mov|ogg)(?:\?[^"\\\s]*)?/gi)].map((m) => m[0])))];
   const known = new Set(external ? (await store.query("SELECT url FROM media_issues WHERE status = 'unresolved'")).map((r) => r.url) : []);
   const ext = new Map((before?.external ?? []).map((e) => [e.url, e]));
-  const externalMissing = [];
   await inParallel(urls, parallel, async (url) => {
     const name = `${createHash("sha256").update(url).digest("hex").slice(0, 10)}-${url.replace(/\?.*/, "").split("/").pop().replace(/[^\w.-]+/g, "_").slice(-80)}`;
     const path = join(dir, "external", name);
@@ -156,9 +163,8 @@ export async function backup(store, dir, { say = () => {}, external, parallel = 
     }
   });
 
-  const ok = !result.missing.length && !result.failed.length && externalMissing.every((e) => e.known);
-  writeJson(file, { ...manifest(result.failed.length === 0), external: [...ext.values()] });
-  return { ...result, externalMissing, total: objects.length + urls.length, ok };
+  writeJson(file, { ...manifest(true), external: [...ext.values()] });
+  return { ...result, externalMissing, total: objects.length + urls.length, ok: isComplete() };
 }
 
 const sqlText = (v) => (v === null || v === undefined ? "NULL" : typeof v === "number" ? String(v) : `'${String(v).replace(/'/g, "''")}'`);
@@ -181,7 +187,11 @@ export function restoreSql(manifest, objects) {
 export async function restore(store, dir, { say = () => {}, parallel = store.parallel ?? 4 } = {}) {
   const manifest = readManifest(dir);
   if (!manifest) throw new Error(`There is no manifest.json in ${dir}`);
-  const result = { uploaded: 0, present: 0, damaged: [], conflicts: [], failed: [], notInBackup: [...manifest.missing] };
+  // Everything the backup should hold but does not, also when it was stopped before it could write that down itself.
+  const held = new Set(manifest.objects.map((o) => o.key));
+  const listed = manifest.assets.flatMap((a) => [a.r2_key, ...JSON.parse(a.variants).map((size) => `variants/${a.r2_key}/${size}`)]);
+  const notInBackup = [...new Set([...manifest.missing, ...(manifest.failed ?? []), ...listed])].filter((k) => !held.has(k));
+  const result = { uploaded: 0, present: 0, damaged: [], conflicts: [], failed: [], notInBackup };
   const good = [];
   await inParallel(manifest.objects, parallel, async (o) => {
     const check = join(dir, ".check", safePath(o.key));
@@ -217,8 +227,7 @@ export async function restore(store, dir, { say = () => {}, parallel = store.par
   result.notCounted = good.filter((o) => !counted.has(o.key)).map((o) => o.key);
   const pages = (await store.query(PAGES)).map((r) => String(r.text)).join("\n");
   result.brokenLinks = [...new Set([...pages.matchAll(/\/media\/(uploads\/[A-Za-z0-9._/-]+)/g)].map((m) => m[1]))].filter((k) => !now.has(k));
-  result.ok = ["damaged", "conflicts", "failed", "entriesWrong", "notCounted", "brokenLinks"].every((k) => !result[k].length)
-    && !result.notInBackup.some((k) => !good.some((o) => o.key === k));
+  result.ok = ["damaged", "conflicts", "failed", "notInBackup", "entriesWrong", "notCounted", "brokenLinks"].every((k) => !result[k].length);
   return result;
 }
 
