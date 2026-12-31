@@ -170,6 +170,23 @@ describe("Turnstile (Cloudflare's endpoint is mocked)", () => {
     expect((await booked(token)).status).toBe(503);
   });
 
+  it("tells an expired or used token from trouble at Cloudflare, and refuses both", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    verdict({ success: false, "error-codes": ["timeout-or-duplicate"] });
+    const used = await booked(token);
+    expect([used.status, (await used.json<any>()).message]).toEqual([400, "The security check has expired. Please try again."]);
+    for (const code of ["internal-error", "invalid-input-secret"]) {
+      verdict({ success: false, "error-codes": [code] });
+      const r = await booked(token);
+      expect(r.status).toBe(503);
+      expect(await r.text()).not.toContain(code);
+      await env.DB.prepare("DELETE FROM rate_limits").run();
+    }
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response("<html>bad gateway", { status: 502 }));
+    expect((await booked(token)).status).toBe(503);
+    expect(await env.DB.prepare("SELECT COUNT(*) AS n FROM appointments").first("n")).toBe(0);
+  });
+
   it("rejects a token made for another form or another site", async () => {
     verdict({ ...pass, action: "login" });
     expect((await booked(token)).status).toBe(400);
@@ -190,6 +207,11 @@ describe("Turnstile (Cloudflare's endpoint is mocked)", () => {
     const on = await config({ ...env, TURNSTILE_SECRET: "mock-secret", TURNSTILE_SITE_KEY: "site-key" });
     expect(on).toContain("site-key");
     expect(on).not.toContain("mock-secret");
-    expect(JSON.parse(await config(env)).data.turnstileSiteKey).toBeNull();
+    expect(JSON.parse(on).data.turnstileRequired).toBe(true);
+    expect(JSON.parse(await config(env)).data).toEqual({ turnstileSiteKey: null, turnstileRequired: false });
+    // in production a missing key means "unavailable", never "not needed"
+    for (const half of [{}, { TURNSTILE_SITE_KEY: "site-key" }, { TURNSTILE_SECRET: "mock-secret" }]) {
+      expect(JSON.parse(await config({ ...env, ENVIRONMENT: "production", SITE_URL: "https://shop.test", ...half })).data).toEqual({ turnstileSiteKey: null, turnstileRequired: true });
+    }
   });
 });

@@ -1,4 +1,5 @@
 import { isPhoto, makeImageCopies } from "../utils/imageSizes";
+import axios from "axios";
 import api from "./api";
 import type { ApiResponse, Product, ProductsResponse, CollectionSummary } from "../types";
 
@@ -219,13 +220,20 @@ export const productsService = {
       const url = res.data.data?.urls?.[0];
       if (!url) throw new Error("The server did not return the uploaded file.");
       await Promise.all(
-        copies.map(({ size, blob }) =>
-          api.post("/admin/upload/variant", blob, {
-            params: { of: url.replace(/^\/media\//, ""), size },
-            headers: { "Content-Type": blob.type },
-            timeout: 120000,
-          })
-        )
+        copies.map(async ({ size, blob }) => {
+          for (let attempt = 1; ; attempt++) {
+            try {
+              return await api.post("/admin/upload/variant", blob, {
+                params: { of: url.replace(/^\/media\//, ""), size },
+                headers: { "Content-Type": blob.type },
+                timeout: 120000,
+              });
+            } catch (err) {
+              // A dropped connection or a server error is worth one more try; sending a copy twice changes nothing.
+              if (attempt === 2 || (axios.isAxiosError(err) && err.response && err.response.status < 500)) throw err;
+            }
+          }
+        })
       );
       urls.push(url);
     }

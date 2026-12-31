@@ -24,6 +24,7 @@ export default function AdminLoginPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (check.waiting) return; // no valid security check yet
     setError("");
     setErrorType("");
 

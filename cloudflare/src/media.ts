@@ -2,12 +2,11 @@
 // the bucket is private and only reachable through this Worker's binding.
 import { Env, HttpError, nowIso, parseJson, uid } from "./lib";
 import { getSession } from "./security";
+import { type Claim, SIZES, checkStorage, confirm, isStored, reconcile, release, requireStorage, reserve, upkeep, variantKey } from "./storage";
 
 const MB = 1024 * 1024;
 export const MAX_IMAGE = 15 * MB;
 export const MAX_VIDEO = 50 * MB;
-const maxStored = (env: Env) => (Number(env.MEDIA_MAX_GB) > 0 ? Number(env.MEDIA_MAX_GB) : 7) * 1e9;
-const NO_STORAGE = "Photo and video storage is not switched on for this website yet.";
 
 // The stored content type comes from this table, never from the client.
 const TYPES: Record<string, { mime: string; video?: true }> = {
@@ -44,6 +43,7 @@ function safeKey(name: string, ext: string): string {
  * Streams the raw request body straight into R2. Nothing is buffered or parsed in the Worker, so a 50 MB video
  * costs almost no CPU time or memory (Workers Free: 10 ms CPU, 128 MB). The file signature is checked on the
  * stored object; a file that lies about its type is deleted before its URL is ever returned.
+ * Space is set aside before the first byte is stored, see src/storage.ts.
  */
 export async function handleUpload(env: Env, req: Request, name: string, adminId: string): Promise<string> {
   const ext = (/\.([a-z0-9]+)$/i.exec(name)?.[1] || "").toLowerCase();
@@ -56,12 +56,10 @@ export async function handleUpload(env: Env, req: Request, name: string, adminId
   if (size > (type.video ? MAX_VIDEO : MAX_IMAGE)) {
     throw new HttpError(413, `File '${name}' exceeds the maximum permitted size of ${type.video ? "50MB" : "15MB"}.`);
   }
-  if (!env.MEDIA) throw new HttpError(409, NO_STORAGE);
-  const used = await env.DB.prepare("SELECT COALESCE(SUM(size_bytes), 0) AS n FROM media_assets").first<{ n: number }>();
-  if (used!.n + size > maxStored(env)) {
-    throw new HttpError(409, `Storage is full (limit ${maxStored(env) / 1e9} GB, set to stay free of charge). Remove files you no longer need first.`);
-  }
+  requireStorage(env);
+  await upkeep(env, typeOf, async () => new Set((await references(env)).keys()));
   const key = safeKey(name, ext);
+  const claim = (await reserve(env, key, key, size))!; // the key is new, so it cannot be stored already
   try {
     const stored = await env.MEDIA.put(key, req.body, { httpMetadata: { contentType: type.mime } });
     if (stored.size !== size) throw new HttpError(400, "Upload was incomplete. Please try again.");
@@ -69,25 +67,40 @@ export async function handleUpload(env: Env, req: Request, name: string, adminId
     if (!head || !signatureMatches(new Uint8Array(await head.arrayBuffer()), ext)) {
       throw new HttpError(400, `File signature does not match the claimed .${ext.toUpperCase()} format for '${name}'.`);
     }
-    await env.DB.prepare(
-      "INSERT INTO media_assets (id, r2_key, content_type, size_bytes, original_name, uploaded_by, created_at) VALUES (?,?,?,?,?,?,?)",
-    ).bind(uid(), key, type.mime, size, name.slice(0, 200), adminId, nowIso()).run();
   } catch (e) {
-    await env.MEDIA.delete(key); // no rejected or unrecorded object stays behind
+    await release(env, claim); // no rejected object stays behind
     throw e;
   }
+  await record(env, claim, env.DB.prepare(
+    `INSERT INTO media_assets (id, r2_key, content_type, size_bytes, original_name, uploaded_by, created_at)
+       SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7 WHERE EXISTS (SELECT 1 FROM media_objects WHERE r2_key = ?2 AND claim = ?8 AND state = 'stored')`,
+  ).bind(uid(), key, type.mime, size, name.slice(0, 200), adminId, nowIso(), claim.claim));
   return `/media/${key}`;
 }
+
+/** Last step of every upload. After an error it first asks whether the change was made, so a recorded file is never deleted. */
+async function record(env: Env, claim: Claim, entry: D1PreparedStatement) {
+  let error: unknown = new HttpError(409, "The upload took too long. Please try again.");
+  try {
+    if (await confirm(env, claim, entry)) return;
+  } catch (e) {
+    error = e;
+    if (await isStored(env, claim.key)) return; // if this fails too, the pending row keeps the file counted and sweep() cleans up
+  }
+  await release(env, claim);
+  throw error;
+}
+
+const typeOf = (key: string) => TYPES[(/^uploads\/.+\.([a-z0-9]+)$/.exec(key)?.[1] ?? "")]?.mime ?? null;
 
 // ---------- Smaller copies ----------
 // The admin's browser resizes each photo before upload (frontend/src/utils/imageSizes.ts) and sends the copies here.
 // That needs no paid service and no Worker CPU. "max" is the largest copy (2400 px) and, unlike the original,
 // carries no camera metadata such as GPS position.
-export const SIZES = ["w480", "w960", "w1600", "max"] as const;
 const MAX_VARIANT = 5 * MB;
-const variantKey = (key: string, size: string) => `variants/${key}/${size}`;
 
 export async function handleVariant(env: Env, req: Request, key: string, size: string) {
+  requireStorage(env);
   if (!(SIZES as readonly string[]).includes(size)) throw new HttpError(400, "Unknown image size");
   const asset = await env.DB.prepare("SELECT id, content_type FROM media_assets WHERE r2_key = ?").bind(key).first<{ id: string; content_type: string }>();
   if (!asset || !asset.content_type.startsWith("image/")) throw new HttpError(404, "Image not found");
@@ -97,11 +110,25 @@ export async function handleVariant(env: Env, req: Request, key: string, size: s
   const bytes = new Uint8Array(await req.arrayBuffer()); // small and bounded, so buffering is fine
   const type = signatureMatches(bytes, "webp") ? "image/webp" : signatureMatches(bytes, "jpg") ? "image/jpeg" : null;
   if (!type) throw new HttpError(400, "Image copies must be WebP or JPEG");
-  await env.MEDIA.put(variantKey(key, size), bytes, { httpMetadata: { contentType: type } });
-  // json_insert('$[#]') appends in one statement, so parallel uploads cannot lose each other's entry.
-  await env.DB.prepare(
-    "UPDATE media_assets SET variants = json_insert(variants, '$[#]', ?2) WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM json_each(variants) WHERE value = ?2)",
-  ).bind(asset.id, size).run();
+  const claim = await reserve(env, variantKey(key, size), key, bytes.byteLength);
+  if (claim) {
+    try {
+      await env.MEDIA.put(claim.key, bytes, { httpMetadata: { contentType: type } });
+    } catch (e) {
+      await release(env, claim);
+      throw e;
+    }
+    // json_insert('$[#]') appends in one statement, so parallel uploads cannot lose each other's entry.
+    await record(env, claim, env.DB.prepare(
+      `UPDATE media_assets SET variants = json_insert(variants, '$[#]', ?2) WHERE id = ?1 AND NOT EXISTS (SELECT 1 FROM json_each(variants) WHERE value = ?2)
+         AND EXISTS (SELECT 1 FROM media_objects WHERE r2_key = ?3 AND claim = ?4 AND state = 'stored')`,
+    ).bind(asset.id, size, claim.key, claim.claim));
+    if (!(await env.DB.prepare("SELECT 1 FROM media_assets WHERE id = ?").bind(asset.id).first())) { // deleted in the meantime
+      await env.MEDIA.delete(claim.key);
+      await env.DB.prepare("DELETE FROM media_objects WHERE r2_key = ?").bind(claim.key).run();
+      throw new HttpError(404, "Image not found");
+    }
+  }
   return { key, size, contentType: type };
 }
 
@@ -169,42 +196,24 @@ export async function setTrashed(env: Env, id: string, trash: boolean) {
   return (await loadAsset(env, id)).info;
 }
 
-/**
- * Compares the library with what is really in the bucket. Changes nothing.
- * missing: listed here, but the file is gone. unrecorded: stored, but no entry (an upload cut off half-way).
- */
-export async function checkStorage(env: Env) {
-  if (!env.MEDIA) throw new HttpError(409, NO_STORAGE);
-  const rows = await env.DB.prepare("SELECT r2_key, original_name FROM media_assets").all<{ r2_key: string; original_name: string | null }>();
-  const listed = new Set(rows.results.map((r) => r.r2_key));
-  const stored = new Set<string>();
-  const unrecorded: { key: string; sizeBytes: number }[] = [];
-  let bytes = 0, objects = 0, cursor: string | undefined;
-  do {
-    const page: R2Objects = await env.MEDIA.list({ cursor });
-    for (const o of page.objects) {
-      objects++;
-      bytes += o.size;
-      stored.add(o.key);
-      const owner = o.key.startsWith("variants/") ? o.key.slice("variants/".length, o.key.lastIndexOf("/")) : o.key;
-      if (!listed.has(owner)) unrecorded.push({ key: o.key, sizeBytes: o.size });
-    }
-    cursor = page.truncated ? page.cursor : undefined;
-  } while (cursor);
-  return {
-    objects, bytes, limitBytes: maxStored(env), unrecorded: unrecorded.slice(0, 200),
-    missing: rows.results.filter((r) => !stored.has(r.r2_key)).slice(0, 200).map((r) => ({ key: r.r2_key, name: r.original_name })),
-  };
+/** "Check storage" in the media library. With `repair`, also makes the tables agree with the bucket. */
+export async function storageReport(env: Env, repair = false) {
+  const done = repair ? await reconcile(env, typeOf, async () => new Set((await references(env)).keys())) : null;
+  return { ...(await checkStorage(env, typeOf)), done };
 }
 
-/** The only code that deletes a stored file after a successful upload. Usage is checked again here, at the last moment. */
+/** Deletes a file for good. Usage is checked again here, at the last moment. Objects go first: if the database then fails, they stay counted and this can be repeated. */
 export async function purgeMedia(env: Env, id: string) {
+  requireStorage(env);
   const { row, info } = await loadAsset(env, id);
   if (env.MEDIA_PURGE_ENABLED !== "true") throw new HttpError(403, "Permanent deletion is switched off");
   if (info.usedIn.length) throw new HttpError(409, `This file is still used in ${info.usedIn.join(", ")}`);
   if (!info.canPurge) throw new HttpError(409, `Files can be deleted after ${BIN_DAYS} days in the bin`);
   await env.MEDIA.delete([...SIZES.map((s) => variantKey(row.r2_key, s)), row.r2_key]);
-  await env.DB.prepare("DELETE FROM media_assets WHERE id = ?").bind(id).run();
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM media_assets WHERE id = ?").bind(id),
+    env.DB.prepare("DELETE FROM media_objects WHERE asset_key = ?").bind(row.r2_key),
+  ]);
 }
 
 /** Picks what to send for /media/<key>. Photos go out as a resized copy when one exists; ?original=1 is for admins. */

@@ -16,6 +16,17 @@ const VIEWS: { key: View; label: string; has: (f: MediaFile) => boolean }[] = [
 const megabytes = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-PK", { day: "numeric", month: "short", year: "numeric" });
 
+function storageText(s: StorageCheck): string {
+  const text = [`${megabytes(s.bytes)} of ${Math.round(s.limitBytes / 1e9)} GB used, smaller copies included.`];
+  if (s.done) text.push(`Repaired: ${s.done.returned} files put back into this list, ${s.done.counted + s.done.corrected} counted again, ${s.done.cleared} entries without a file cleared, ${s.done.removed} leftover copies removed.`);
+  if (s.missing.length) text.push(`Listed here but missing from storage: ${s.missing.length} (${s.missing.slice(0, 3).map((m) => m.name || m.key).join(", ")}). Only a backup can bring these back.`);
+  if (s.repairable) text.push(`Not counted correctly: ${s.repairable}. "Repair the list" fixes this and deletes no photo or video.`);
+  if (s.leftover) text.push(`Copies without an original: ${s.leftover}.`);
+  if (s.unfinished) text.push(`Uploads not finished: ${s.unfinished}. They are cleaned up by themselves.`);
+  if (text.length === 1) text.push("Every file is in place.");
+  return text.join(" ");
+}
+
 export default function MediaLibraryPage() {
   const [data, setData] = useState<MediaLibrary | null>(null);
   const [failed, setFailed] = useState(false);
@@ -42,10 +53,14 @@ export default function MediaLibraryPage() {
     }
   };
 
-  const checkStorage = async () => {
+  const checkStorage = async (repair: boolean) => {
     setBusy("storage");
     try {
-      setStorage(await mediaLibraryService.check());
+      setStorage(await (repair ? mediaLibraryService.repair() : mediaLibraryService.check()));
+      if (repair) {
+        notify.ok("Storage list repaired");
+        load();
+      }
     } catch (err) {
       notify.error(apiErrorMessage(err, "Storage could not be checked. Please try again."));
     } finally {
@@ -145,17 +160,15 @@ export default function MediaLibraryPage() {
             </ul>
           )}
           {data && <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-text-secondary">
-            <button type="button" className="btn-quiet" disabled={busy === "storage"} onClick={checkStorage}>
+            <button type="button" className="btn-quiet" disabled={busy === "storage"} onClick={() => checkStorage(false)}>
               {busy === "storage" ? "Checking" : "Check storage"}
             </button>
-            <p role="status">
-              {storage &&
-                `${megabytes(storage.bytes)} of ${Math.round(storage.limitBytes / 1e9)} GB used. ${
-                  storage.missing.length || storage.unrecorded.length
-                    ? `Files listed here but missing from storage: ${storage.missing.length}${storage.missing.length ? ` (${storage.missing.slice(0, 3).map((m) => m.name || m.key).join(", ")})` : ""}. Stored but not listed here: ${storage.unrecorded.length}. Nothing was changed.`
-                    : "Every file is in place."
-                }`}
-            </p>
+            {storage && storage.repairable > 0 && (
+              <button type="button" className="btn-quiet" disabled={busy === "storage"} onClick={() => checkStorage(true)}>
+                Repair the list
+              </button>
+            )}
+            <p role="status">{storage && storageText(storage)}</p>
           </div>}
         </>
       )}

@@ -1,5 +1,31 @@
 # Security review
 
+## Phase 3 independent review, 31 December 2026
+
+Three reported findings were checked against the code and reproduced with tests. All three were real.
+
+| Finding | Severity | Fix |
+|---|---|---|
+| Smaller copies were not counted, and uploads at the same moment could pass the storage limit together | High, cost | `media_objects` counts every object; space is reserved in one statement before writing (`src/storage.ts`) |
+| An upload cut off between storage and database left a file nobody counted | Medium, cost | The row exists before the file; clean-up, daily comparison and a repair button |
+| The media backup saved the resized public copy, not the original, and could not be restored | High, data | `backup:media` and `restore:media` copy the objects themselves and compare SHA-256 |
+| If the settings request failed, the page sent the form without a security check and offered no way to load it again. The server refused, so nothing got through | Medium | Clear loading, unavailable and retry states; the button stays off without a valid token |
+
+Found in addition:
+
+| Finding | Severity | Fix |
+|---|---|---|
+| A production site with a missing Turnstile key told the page "no check needed" | Low | `/api/config` also says whether a check is required |
+| Trouble at Cloudflare or a wrong secret looked like the visitor's failed check | Low | 503 and a log entry; expired tokens get their own message. All are refused |
+| A request body without a declared size was read completely before its size was checked | Low | Reading stops at the limit |
+| A second upload of an existing copy replaced a file that browsers cache for a year | Low | An existing copy is never replaced |
+| Deleting for good with R2 switched off gave a general error | Low | Clear answer |
+| `ws` 8.23.1, used only by the local test tools, has known denial of service faults | Low, not deployed | Pinned to 8.23.4 |
+
+Checked again without a finding: password hashing and its Durable Object, session creation, expiry, sign-out and
+cookies, rate limits, CSRF and Origin checks, the single `requireAdmin` gate, bound SQL, migration order, upload
+signatures, sizes and types, access to originals, hostname and form checks of Turnstile, secrets, error answers.
+
 ## Phase 3, 30 December 2026
 
 Second pass over the complete server code, this time looking for what goes wrong when production is set up
@@ -13,7 +39,7 @@ badly or attacked. Same limits as below: **not** a third-party audit, and nothin
 | Sign-in was limited per address only, so many addresses could guess together and keep the hashing object busy | Medium | Also 30 a minute in total, counted after the bot check so bots cannot lock the owner out |
 | Preview addresses would have been extra public doors to the live database | Medium | Switched off |
 | Uploads had no total limit, and R2 bills above its free amount | Medium, cost | Uploads stop at 7 GB |
-| Nothing showed files left in storage without an entry, or entries without a file | Low | "Check storage" in the media library, read only |
+| Nothing showed files left in storage without an entry, or entries without a file | Low | "Check storage" in the media library |
 | Running the starting data again could bring back deleted products | Low, data | The seed remembers that it ran |
 | Visitor addresses in the rate limit table were removed only when an admin signed in | Low, privacy | Also with every booking |
 | A new password could equal the old one or contain the username | Low | Refused |

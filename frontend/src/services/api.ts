@@ -38,9 +38,9 @@ api.interceptors.response.use(
   }
 );
 
-/** Message from the API for a 4xx answer (validation, rate limit), or the fallback for anything else. */
+/** Message from the API for a 4xx answer (validation, rate limit) or a 503 (temporarily unavailable), or the fallback for anything else. */
 export function apiErrorMessage(err: unknown, fallback: string): string {
-  if (axios.isAxiosError(err) && err.response && err.response.status < 500) {
+  if (axios.isAxiosError(err) && err.response && (err.response.status < 500 || err.response.status === 503)) {
     return err.response.data?.message || fallback;
   }
   return fallback;

@@ -1,7 +1,5 @@
 import { type Page, expect, test } from "@playwright/test";
-import { execFileSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
-import { PHOTO, PORT, STATE, admin, press, pressSignIn, signIn, watch } from "./helpers";
+import { PHOTO, PORT, admin, press, pressSignIn, signIn, sql, watch } from "./helpers";
 
 // One admin session through every editing workflow, in order, on the test database.
 test.describe.configure({ mode: "serial" });
@@ -13,10 +11,6 @@ const json = async (path: string) => (await page.request.get(path)).json();
 const pieces = async (): Promise<any[]> => (await json("/api/products?limit=100")).data.products;
 const row = (name: string) => page.getByRole("row").filter({ hasText: name });
 
-function sql(command: string) {
-  execFileSync(process.execPath, ["node_modules/wrangler/bin/wrangler.js", "d1", "execute", "DB", "--local", "--yes", "--persist-to", `.wrangler/${STATE}`, "--command", command],
-    { cwd: fileURLToPath(new URL("..", import.meta.url)), stdio: "ignore" });
-}
 
 test.beforeAll(async ({ browser }) => {
   page = await browser.newPage();
@@ -272,7 +266,13 @@ test("media library: unused files can go to the bin and come back, used and new 
   await toast(/restored/);
   await expect(page.getByText("The bin is empty.")).toBeVisible();
   await page.getByRole("button", { name: "Check storage" }).click();
-  await expect(page.getByText(/of 7 GB used\. Every file is in place\./)).toBeVisible();
+  await expect(page.getByText(/of 7 GB used, smaller copies included\. Every file is in place\./)).toBeVisible();
+  sql("DELETE FROM media_objects WHERE r2_key LIKE 'variants/%/max'"); // as if a count got lost
+  await page.getByRole("button", { name: "Check storage" }).click();
+  await expect(page.getByText(/Not counted correctly: [1-9]/)).toBeVisible();
+  await page.getByRole("button", { name: "Repair the list" }).click();
+  await toast(/list repaired/);
+  await expect(page.getByRole("button", { name: "Repair the list" })).toHaveCount(0);
 });
 
 test("a damaged photo is refused before anything is stored", async () => {

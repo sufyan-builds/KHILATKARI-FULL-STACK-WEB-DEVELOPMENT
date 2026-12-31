@@ -17,7 +17,7 @@ export interface Env {
   TURNSTILE_SITE_KEY?: string;
   /** "true" lets an admin permanently delete unused files that have been in the bin for 30 days. */
   MEDIA_PURGE_ENABLED?: string;
-  /** Uploads stop here, so storage cannot pass R2's free 10 GB unnoticed. The smaller copies are not counted, hence the margin. */
+  /** Uploads stop here: originals and smaller copies together, see src/storage.ts. Below R2's free 10 GB, which is counted for the whole account. */
   MEDIA_MAX_GB?: string;
 }
 

@@ -140,13 +140,32 @@ Limits from Cloudflare's documentation, read on 30 December 2026.
 | Static files | unlimited, free | app files and built-in photos |
 | D1 | 5 million rows read and 100,000 written a day, 500 MB per database | estimated dozens of rows per page view with today's 2 products; grows with the catalogue |
 | Durable Objects | 100,000 requests and 13,000 GB-s a day | one request per sign-in |
-| R2 | 10 GB, 1 million writes and 10 million reads a month | uploads stop at 7 GB of originals |
+| R2 | 10 GB, 1 million writes and 10 million reads a month | uploads stop at 7 GB, originals and smaller copies together |
 | Turnstile | free, 20 widgets | 1 widget |
 
 **Workers, D1 and Durable Objects stop at their free limit; they do not bill.** R2 is the one service that
 can bill once it is switched on. Two things hold it inside the free amount: uploads stop at `MEDIA_MAX_GB`,
 and every read passes through the Worker, whose 100,000 requests a day at up to 3 reads each stay under
 10 million a month. This protection ends if the bucket is made public or the account moves to Workers Paid.
+
+### Storage limit
+
+Every object in the bucket has a row in the table `media_objects`: originals, smaller copies and uploads still
+running. Space is set aside in one database statement before anything is written, so uploads at the same moment
+cannot pass the limit together. An upload that breaks off stays counted until it is cleaned up (after 6 hours, at
+the next upload). Once a day, before an upload, the table is compared with the bucket and corrected.
+
+**This is a limit of this application, not a billing cap.** Cloudflare has no switch that stops R2 at 10 GB. The
+limit does not see:
+
+- other buckets in the same account. The free 10 GB count for the whole account;
+- files put into the bucket by hand, until the next comparison;
+- the number of reads and writes. They are only bounded by the Worker's daily request limit.
+
+How to see the real numbers: *Check storage* in the admin panel (reads the bucket itself); dashboard, *R2*,
+*Overview*, the bucket, *Metrics*; and for money the *Billable usage* page under *Billing*, where Cloudflare
+also describes budget alerts. Look once a month, and after adding many videos.
+Sources: developers.cloudflare.com/r2/pricing, /r2/platform/metrics-analytics and /billing/understand/usage-based-billing.
 
 ### Password hashing
 
@@ -182,7 +201,7 @@ failure, only the admin panel.
 |---|---|---|
 | Database, any minute of the last 7 days | D1 Time Travel, automatic | always on |
 | Database, own copy | `npm.cmd run prod:backup` | weekly, and before every update |
-| Photos and videos | `npm.cmd run backup:media <site address>` | once before launch, then monthly |
+| Photos and videos | `npm.cmd run backup:media` | once before launch, then monthly, and always together with the database copy |
 
 Undo a mistake in the live database. Everything written since that time is lost, so back up first:
 
@@ -198,15 +217,42 @@ Rebuild from an own copy: always into a new, empty database, without running the
 Then put the new id and name into `env.production` and run `npm.cmd run prod:deploy`. This export and restore was rehearsed
 locally: all tables, rows and indexes came back.
 
+### Photos and videos
+
+`backup:media` reads with your own wrangler login, never through a public address, and saves to `backups/media/`:
+
+- `r2/`: every original and every smaller copy, byte for byte, under its own key;
+- `external/`: files the pages still show from Cloudinary;
+- `manifest.json`: size, SHA-256 and content type of each file, and the library entries.
+
+Repeat it as often as you like. Good files are checked and kept, broken or unfinished ones are fetched again, and
+files later deleted from the site stay in the folder. It ends with "Backup complete" only if every file is there.
+A file that is gone from storage is named, and an earlier good copy of it is never thrown away. The list of files
+comes from the database, so press *Check storage* in the media library first and repair the list if it asks.
+The built-in pictures (`/images`) are in Git. Keep a second copy of `backups/` on another disk.
+
+To bring files back, restore the database first (above), then:
+
+    npm.cmd run restore:media -- --live
+
+It uploads what is missing, reads every file back and compares it, puts back missing library entries, and checks
+that the pages use no file outside the library. It never overwrites or deletes: a different file under the same
+name is reported and left alone. It does not look at the 7 GB limit; it needs as much room as the backup has.
+Rehearse with `--local` instead of `--live` (after `backup:media -- --local`). Both commands were tested with
+real local storage, not yet against Cloudflare.
+
 ## 7. Media
 
 - The bucket is private. The Worker checks file content, sets the type itself and hides the originals of
   resized photos, which can contain GPS positions.
 - **Unused files:** Admin, *Media library*, *Not used*, *Move to bin* (7 days after upload). Restoring always
   works. Permanent deletion is off; `MEDIA_PURGE_ENABLED` switches it on for files 30 days in the bin.
-- **Orphans:** *Check storage* on the same page compares the list with the bucket. It never changes
-  anything. A stored file without an entry can be removed by hand:
-  `npx.cmd wrangler r2 object delete khilatkari-media/<key> --remote`.
+- **Orphans:** *Check storage* on the same page compares the list with the bucket and changes nothing. If something
+  does not agree, *Repair the list* appears. It counts every file, puts an original without an entry back into the
+  library, where it can go to the bin like any other, and clears entries of copies that no longer exist. It
+  deletes no original. Copies whose original is gone are deleted only if `MEDIA_PURGE_ENABLED` is on and no page
+  uses them. A library entry whose file is lost is kept and named, because only a backup can bring it back.
+  The same repair runs by itself before the first upload of a day.
 - **The missing saree video** belongs to "Original Pure Chiffon Saree Adorned with Gold Mukesh". Cloudinary
   answers 404; no copy exists in this project or its history. The reference is kept, and the table
   `media_issues` records it. To solve it: look for the original on the phone that filmed it, in WhatsApp

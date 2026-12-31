@@ -1,5 +1,6 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { type Locator, type Page, devices, expect } from "@playwright/test";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
@@ -31,6 +32,11 @@ export async function press(page: Page, button: Locator) {
   const at = [box.x + box.width / 2, box.y + box.height / 2] as const;
   if (await page.evaluate(() => matchMedia("(pointer: coarse)").matches)) await page.touchscreen.tap(...at);
   else await page.mouse.click(...at);
+}
+
+export function sql(command: string) {
+  execFileSync(process.execPath, ["node_modules/wrangler/bin/wrangler.js", "d1", "execute", "DB", "--local", "--yes", "--persist-to", `.wrangler/${STATE}`, "--command", command],
+    { cwd: fileURLToPath(new URL("..", import.meta.url)), stdio: "ignore" });
 }
 
 /** Collects console errors and failed requests. The one product video known to be missing is not counted. */

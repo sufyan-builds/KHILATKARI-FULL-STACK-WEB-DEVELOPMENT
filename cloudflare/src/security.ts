@@ -167,7 +167,7 @@ export const ipKey = (scope: string, req: Request) => `${scope}:ip:${ipNetwork(c
 
 // ---------- Turnstile ----------
 // Always on in production: without its keys the forms refuse to work instead of running unprotected. Local development uses Cloudflare's published test keys (.dev.vars.example).
-interface Verdict { success?: boolean; action?: string; hostname?: string; metadata?: { result_with_testing_key?: boolean } }
+interface Verdict { success?: boolean; "error-codes"?: string[]; action?: string; hostname?: string; metadata?: { result_with_testing_key?: boolean } }
 
 export async function verifyTurnstile(env: Env, req: Request, token: string | undefined, action: "booking" | "login") {
   const production = isProduction(env);
@@ -185,6 +185,13 @@ export async function verifyTurnstile(env: Env, req: Request, token: string | un
   } catch {
     throw new HttpError(503, "The security check is unavailable right now. Please try again, or message us on WhatsApp.");
   }
+  // Trouble at Cloudflare or a wrong key is not the visitor's fault: refuse, but say that trying again can help.
+  const codes = v["error-codes"] ?? [];
+  if (!v.success && codes.some((c) => c === "internal-error" || c.endsWith("-input-secret"))) {
+    console.error(JSON.stringify({ level: "error", at: "turnstile", message: codes.join(",") }));
+    throw new HttpError(503, "The security check is unavailable right now. Please try again, or message us on WhatsApp.");
+  }
+  if (!v.success && codes.includes("timeout-or-duplicate")) throw new HttpError(400, "The security check has expired. Please try again.");
   const testKey = v.metadata?.result_with_testing_key === true;
   // A token solved for another form or another site is not proof for this one. Test keys report placeholder values.
   const matches = testKey ? !production : v.action === action && v.hostname === new URL(req.url).hostname;
@@ -194,4 +201,6 @@ export async function verifyTurnstile(env: Env, req: Request, token: string | un
 /** Public settings the page needs. The site key is public by design; the secret never leaves the Worker. */
 export const publicConfig = (env: Env) => ({
   turnstileSiteKey: env.TURNSTILE_SECRET && env.TURNSTILE_SITE_KEY ? env.TURNSTILE_SITE_KEY : null,
+  /** False only where verifyTurnstile() lets a form through without a token. A page without a key but with "true" shows "unavailable". */
+  turnstileRequired: isProduction(env) || !!(env.TURNSTILE_SECRET && env.TURNSTILE_SITE_KEY),
 });

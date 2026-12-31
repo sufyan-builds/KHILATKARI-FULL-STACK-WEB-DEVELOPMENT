@@ -106,6 +106,7 @@ export default function AppointmentPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (check.waiting) return; // no valid security check yet
     setErrorMessage("");
 
     if (!formData.customerName.trim() || !formData.phone.trim() || !formData.preferredDate) {

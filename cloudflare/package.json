@@ -12,6 +12,9 @@
     "vitest": "^4.1.12",
     "wrangler": "^4.177.0"
   },
+  "overrides": {
+    "ws": "8.23.4"
+  },
   "dependencies": {
     "zod": "^4.6.7"
   },
@@ -29,8 +32,10 @@
     "prod:verify": "node scripts/verify-site.mjs",
     "prod:backup": "node scripts/backup.mjs",
     "backup:media": "node scripts/backup-media.mjs",
+    "restore:media": "node scripts/restore-media.mjs",
     "typecheck": "tsc",
-    "test": "vitest run",
+    "test": "vitest run && npm run test:backup",
+    "test:backup": "node --test test/backup.node.mjs",
     "check:media": "node scripts/check-media.mjs",
     "e2e": "playwright test --trace off",
     "atlas:convert": "node scripts/import-atlas.mjs"

@@ -2,7 +2,7 @@
 import * as catalog from "./catalog";
 import * as content from "./content";
 import { type Env, HttpError, fail, isProduction, ok } from "./lib";
-import { checkStorage, handleUpload, handleVariant, listMedia, purgeMedia, serveMedia, setTrashed } from "./media";
+import { handleUpload, handleVariant, listMedia, purgeMedia, serveMedia, setTrashed, storageReport } from "./media";
 import * as S from "./schemas";
 import {
   type AdminSession, authenticate, changePassword, checkOrigin, clearCookie, createSession, destroySession, getSession, ipKey,
@@ -156,7 +156,8 @@ const ADMIN: Route[] = [
     ok(await handleVariant(env, req, q.get("of") || "", q.get("size") || ""), "Image size saved", 201)],
 
   ["GET", /^\/api\/admin\/media$/, async ({ env }) => ok(await listMedia(env))],
-  ["GET", /^\/api\/admin\/media\/check$/, async ({ env }) => ok(await checkStorage(env))],
+  ["GET", /^\/api\/admin\/media\/check$/, async ({ env }) => ok(await storageReport(env))],
+  ["POST", /^\/api\/admin\/media\/repair$/, async ({ env }) => ok(await storageReport(env, true), "Storage list repaired")],
   ["POST", /^\/api\/admin\/media\/([^/]+)\/trash$/, async ({ env, id }) => ok(await setTrashed(env, id, true), "Moved to the bin")],
   ["POST", /^\/api\/admin\/media\/([^/]+)\/restore$/, async ({ env, id }) => ok(await setTrashed(env, id, false), "Restored")],
   ["DELETE", /^\/api\/admin\/media\/([^/]+)$/, async ({ env, id }) => {

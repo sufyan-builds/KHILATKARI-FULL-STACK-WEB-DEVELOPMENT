@@ -26,7 +26,7 @@ set as Worker secrets at cutover, and the Worker refuses the test keys in produc
 ## Check it
 
     npm run typecheck
-    npm test                 # Worker tests
+    npm test                 # Worker tests, then backup and restore (npm run test:backup)
     npm run e2e              # browser tests in Edge, on their own database (KK_BROWSER=chrome for Chrome)
     # Firefox and WebKit: once, set PLAYWRIGHT_BROWSERS_PATH to the full path of .wrangler/browsers and run
     # npx playwright install firefox webkit. Then keep that variable and set KK_BROWSER=firefox or webkit.

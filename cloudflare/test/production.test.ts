@@ -131,7 +131,7 @@ describe("storage care", () => {
 
   it("stops uploads at the free limit and leaves nothing behind", async () => {
     const session = await login();
-    await env.DB.prepare("INSERT INTO media_assets (id,r2_key,content_type,size_bytes,created_at) VALUES ('big','uploads/big.mp4','video/mp4',6999999995,'2026-01-01')").run();
+    await env.DB.prepare("INSERT INTO media_objects VALUES ('uploads/big.mp4','uploads/big.mp4',6999999995,'stored','','2999-01-01')").run();
     const before = (await env.MEDIA.list()).objects.length;
     const r = await upload(session);
     expect(r.status).toBe(409);
@@ -140,17 +140,16 @@ describe("storage care", () => {
   });
 
   it("reports missing and unrecorded files, and changes nothing", async () => {
-    for (const o of (await env.MEDIA.list()).objects) await env.MEDIA.delete(o.key);
     const session = await login();
     const key = (await body(await upload(session))).data.urls[0].slice("/media/".length);
     await env.MEDIA.put(`variants/${key}/w480`, "x");
-    expect((await body(await call("/api/admin/media/check", { session }))).data).toMatchObject({ objects: 2, bytes: 9, missing: [], unrecorded: [] });
+    expect((await body(await call("/api/admin/media/check", { session }))).data).toMatchObject({ objects: 2, bytes: 9, missing: [], unrecorded: [{ key: `variants/${key}/w480`, sizeBytes: 1 }] });
 
     await env.MEDIA.put("uploads/2026-01/lost.jpg", "lost");
     await env.DB.prepare("INSERT INTO media_assets (id,r2_key,content_type,size_bytes,created_at) VALUES ('gone','uploads/gone.jpg','image/jpeg',5,'2026-01-01')").run();
     const r = (await body(await call("/api/admin/media/check", { session }))).data;
     expect(r.missing).toEqual([{ key: "uploads/gone.jpg", name: null }]);
-    expect(r.unrecorded).toEqual([{ key: "uploads/2026-01/lost.jpg", sizeBytes: 4 }]);
+    expect(r.unrecorded.map((o: any) => o.key)).toEqual(["uploads/2026-01/lost.jpg", `variants/${key}/w480`]);
     expect((await env.MEDIA.list()).objects.length).toBe(3);
     expect((await call("/api/admin/media/check")).status).toBe(401);
   });

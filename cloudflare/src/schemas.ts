@@ -216,8 +216,16 @@ export async function readBody<T extends z.ZodType>(req: Request, schema: T, max
   const type = req.headers.get("content-type") || "";
   if (!type.toLowerCase().includes("application/json")) throw new HttpError(415, "Expected application/json");
   if (Number(req.headers.get("content-length") || 0) > maxBytes) throw new HttpError(413, "Request body too large"); // before buffering
-  const raw = await req.text();
-  if (raw.length > maxBytes) throw new HttpError(413, "Request body too large");
+  // Without a Content-Length the size is only known while reading, so stop as soon as it is too much.
+  const decoder = new TextDecoder();
+  let raw = "";
+  let length = 0;
+  for await (const part of (req.body ?? []) as AsyncIterable<Uint8Array>) {
+    length += part.byteLength;
+    if (length > maxBytes) throw new HttpError(413, "Request body too large");
+    raw += decoder.decode(part, { stream: true });
+  }
+  raw += decoder.decode();
   let json: unknown;
   try {
     json = JSON.parse(raw);
